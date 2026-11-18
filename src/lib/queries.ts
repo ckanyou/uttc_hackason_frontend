@@ -1,0 +1,55 @@
+import { QueryClient, infiniteQueryOptions, queryOptions, type InfiniteData } from "@tanstack/react-query";
+import { api, type ItemsPage, type ItemSummary, type Item } from "./api";
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000, // 30秒以内に戻った画面は通信せず即表示
+      gcTime: 5 * 60_000, // 5分使われなかったデータは捨てる（行き来しても溜まらない）
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+export const categoriesQuery = queryOptions({
+  queryKey: ["categories"],
+  queryFn: ({ signal }) => api.categories(signal).then((r) => r.categories),
+  staleTime: 60 * 60_000,
+});
+
+export const itemsQuery = infiniteQueryOptions({
+  queryKey: ["items", "latest"],
+  queryFn: ({ pageParam, signal }) => api.items({ cursor: pageParam }, signal),
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: (last: ItemsPage) => last.nextCursor,
+  // 戻ってきたときに読み込むのは最大3ページ分だけにする（DOM とメモリを増やしすぎない）
+  maxPages: 3,
+});
+
+/** 一覧で見えていた情報（タイトル・価格・サムネイル）を探す。詳細画面の初期表示に使う。 */
+export function summaryFromList(id: string): ItemSummary | undefined {
+  const data = queryClient.getQueryData<InfiniteData<ItemsPage>>(itemsQuery.queryKey);
+  for (const page of data?.pages ?? []) {
+    const hit = page.items.find((i) => i.id === id);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+export const itemQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["item", id],
+    queryFn: ({ signal }) => api.item(id, signal),
+  });
+
+/** 一覧から来た場合は、詳細の取得完了を待たずに分かっている部分（タイトル・価格・画像）を先に描く。 */
+export function itemPlaceholder(id: string): Item | undefined {
+  const s = summaryFromList(id);
+  if (!s) return undefined;
+  return {
+    id: s.id, title: s.title, price: s.price, status: s.status, likeCount: s.likeCount,
+    images: s.thumbnail ? [s.thumbnail] : [], createdAt: s.createdAt, updatedAt: s.createdAt,
+    sellerId: "", categoryId: "", description: "", condition: "",
+  };
+}
