@@ -55,7 +55,7 @@ npm run dev            # http://localhost:5173
 - API には Cookie を送らない（`credentials: "omit"`）。認証は `Authorization: Bearer` のみ → CSRF が成立しない
 - `dangerouslySetInnerHTML` と `eval` を ESLint で禁止。画像 URL は `https:` のものだけ描画
 - ソースマップを本番に出さない
-- CI で `npm audit`（High 以上で失敗）、CodeQL、gitleaks
+- CI で `npm audit`（High 以上で失敗）、gitleaks（CodeQL は非公開リポジトリでは有料機能のため外している）
 
 ## デプロイ（Vercel）
 
