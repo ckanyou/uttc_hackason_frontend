@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AIError, SSEParser, streamDescription } from "./ai";
+
+const enc = new TextEncoder();
+const req = { title: "本", categoryId: "", condition: "" as const, courseCode: "", notes: "", images: [] };
+
+function sseResponse(chunks: string[], status = 200) {
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (const ch of chunks) c.enqueue(enc.encode(ch));
+      c.close();
+    },
+  });
+  return new Response(body, { status, headers: { "Content-Type": "text/event-stream" } });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("SSEParser", () => {
+  it("イベントの途中で切れても、続きが届いてから1つにまとめる", () => {
+    const p = new SSEParser();
+    expect(p.push(enc.encode('data: "線形'))).toEqual([]);
+    expect(p.push(enc.encode('代数"\n\nevent: done\ndata: {}\n\n'))).toEqual([
+      { event: "message", data: '"線形代数"' },
+      { event: "done", data: "{}" },
+    ]);
+  });
+
+  it("日本語の1文字がバイトの途中で切れても壊れない", () => {
+    const p = new SSEParser();
+    const bytes = enc.encode('data: "教"\n\n');
+    const cut = 8; // 「教」（3バイト）の途中
+    expect(p.push(bytes.slice(0, cut))).toEqual([]);
+    expect(p.push(bytes.slice(cut))).toEqual([{ event: "message", data: '"教"' }]);
+  });
+});
+
+describe("streamDescription", () => {
+  it("届いた順に文字を渡し、時間を返す", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => sseResponse(['data: "線形代数の"\n\n', 'data: "教科書\\n"\n\n', "event: done\ndata: {}\n\n"])));
+    const got: string[] = [];
+    const stats = await streamDescription(req, (s) => got.push(s), new AbortController().signal);
+    expect(got).toEqual(["線形代数の", "教科書\n"]);
+    expect(stats.totalMs).toBeGreaterThanOrEqual(stats.firstMs);
+  });
+
+  it("途中のエラーイベントを AIError にする", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => sseResponse(['data: "a"\n\n', 'event: error\ndata: {"error":"blocked"}\n\n'])));
+    await expect(streamDescription(req, () => {}, new AbortController().signal)).rejects.toMatchObject({ code: "blocked" });
+  });
+
+  it("done が来ないまま切れたら通信エラー", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => sseResponse(['data: "a"\n\n'])));
+    await expect(streamDescription(req, () => {}, new AbortController().signal)).rejects.toMatchObject({ code: "network" });
+  });
+
+  it("回数制限・無効・入力不正を区別する", async () => {
+    for (const [status, code] of [[429, "rate_limited"], [503, "unavailable"], [400, "invalid"]] as const) {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response('{"error":"x"}', { status })));
+      const err = await streamDescription(req, () => {}, new AbortController().signal).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AIError);
+      expect((err as AIError).code).toBe(code);
+    }
+  });
+});

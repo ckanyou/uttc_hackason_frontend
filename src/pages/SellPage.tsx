@@ -7,6 +7,7 @@ import { useMe } from "../lib/useAuth";
 import { CONDITIONS } from "../lib/labels";
 import { charCount, LIMITS, toNewItem, validateSell, type SellErrors, type SellForm } from "../lib/sell";
 import { formatPrice } from "../lib/format";
+import { AIError, aiErrorMessage, streamDescription, type StreamStats } from "../lib/ai";
 
 export const Route = createLazyRoute("/sell")({ component: SellPage });
 
@@ -44,6 +45,8 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [ai, setAI] = useState<{ running: boolean; error?: string; stats?: StreamStats; prev?: string }>({ running: false });
+  const aiCtl = useRef<AbortController | null>(null);
 
   // アップロード中の通信と、プレビュー用 URL を画面を離れるときに必ず片付ける（行き来してもメモリが溜まらない）
   const controllers = useRef(new Map<string, AbortController>());
@@ -52,6 +55,7 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
     const ctl = controllers.current;
     const pv = previews.current;
     return () => {
+      aiCtl.current?.abort(); // 画面を離れたら生成も止める（サーバー側も止まり、無駄な課金をしない）
       ctl.forEach((c) => c.abort());
       pv.forEach((u) => URL.revokeObjectURL(u));
     };
@@ -64,6 +68,42 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
   const errors: SellErrors = validateSell(form);
   const uploading = slots.some((s) => s.status === "uploading");
   const canSubmit = Object.keys(errors).length === 0 && !uploading && !submitting;
+
+  const canAI = (title.trim() !== "" || form.images.length > 0) && !uploading && !ai.running;
+
+  async function runAI() {
+    const prev = description;
+    const ctl = new AbortController();
+    aiCtl.current = ctl;
+    setAI({ running: true, prev });
+    setDescription("");
+    let got = false;
+    try {
+      const stats = await streamDescription(
+        {
+          title, categoryId, condition, courseCode,
+          // 説明欄に書いてあるメモ（「書き込み少し」など）も材料にする
+          notes: [...prev.trim()].slice(0, 500).join(""),
+          images: form.images,
+        },
+        (chunk) => {
+          got = true;
+          setDescription((d) => d + chunk);
+        },
+        ctl.signal,
+      );
+      setAI({ running: false, stats, prev });
+    } catch (e) {
+      if (!got) setDescription(prev); // 何も出なかったら元の文に戻す
+      if (ctl.signal.aborted) {
+        setAI({ running: false, prev: got ? prev : undefined });
+        return;
+      }
+      setAI({ running: false, error: aiErrorMessage[e instanceof AIError ? e.code : "failed"], prev: got ? prev : undefined });
+    } finally {
+      if (aiCtl.current === ctl) aiCtl.current = null;
+    }
+  }
 
   function patchSlot(key: string, patch: Partial<Slot>) {
     setSlots((ss) => ss.map((s) => (s.key === key ? { ...s, ...patch } : s)));
@@ -107,7 +147,7 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (!canSubmit) return;
+    if (!canSubmit || ai.running) return;
     setSubmitting(true);
     setServerError(null);
     try {
@@ -167,8 +207,49 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
       <label htmlFor="desc">
         商品の説明 <span className="muted">（{charCount(description)}/{LIMITS.maxDesc}）</span>
       </label>
-      {/* 次の PR で「AI で説明文を作る」ボタンをここに置く */}
-      <textarea id="desc" rows={6} value={description} onChange={(e) => setDescription(e.target.value)} />
+      <div className="ai-row">
+        {ai.running ? (
+          <button type="button" className="btn btn-sub" onClick={() => aiCtl.current?.abort()}>
+            止める
+          </button>
+        ) : (
+          <button type="button" className="btn btn-ai" onClick={() => void runAI()} disabled={!canAI}>
+            AI で説明文を作る
+          </button>
+        )}
+        {ai.prev !== undefined && !ai.running && (
+          <button
+            type="button"
+            className="btn btn-sub"
+            onClick={() => {
+              setDescription(ai.prev ?? "");
+              setAI({ running: false });
+            }}
+          >
+            元に戻す
+          </button>
+        )}
+        <span className="muted" role="status">
+          {ai.running
+            ? "生成中…"
+            : ai.stats
+              ? `最初の文字まで ${(ai.stats.firstMs / 1000).toFixed(1)}秒・全体 ${(ai.stats.totalMs / 1000).toFixed(1)}秒`
+              : "写真と商品名から下書きします。説明欄のメモ（書き込みの有無など）も反映します"}
+        </span>
+      </div>
+      {ai.error && <span className="err-inline">{ai.error}</span>}
+      <textarea
+        id="desc"
+        rows={8}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        readOnly={ai.running}
+        aria-busy={ai.running}
+        className={ai.running ? "ai-writing" : undefined}
+      />
+      {description.includes("【要確認】") && !ai.running && (
+        <span className="muted">「【要確認】」の行は、内容を確かめて書き換えるか消してください。</span>
+      )}
       {show("description")}
 
       <label htmlFor="cat">カテゴリ</label>
@@ -214,7 +295,7 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
       <input id="course" value={courseCode} maxLength={LIMITS.maxCourseCode} onChange={(e) => setCourseCode(e.target.value)} />
       {show("courseCode")}
 
-      <button className="btn" type="submit" disabled={submitting || (touched && !canSubmit)}>
+      <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
         {submitting ? "出品中…" : uploading ? "画像を送信中…" : "出品する"}
       </button>
       {serverError && <p className="err">{serverError}</p>}
