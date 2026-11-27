@@ -44,6 +44,19 @@ describe("streamDescription", () => {
     expect(stats.totalMs).toBeGreaterThanOrEqual(stats.firstMs);
   });
 
+  it("提案のイベントを受け取る（説明文の途中に来てもよい）", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => sseResponse([
+      'data: "a"\n\n',
+      'event: attributes\ndata: {"categoryId":"C1","condition":"good","price":1200,"priceReason":"似た商品"}\n\n',
+      'data: "b"\n\n', "event: done\ndata: {}\n\n",
+    ])));
+    const text: string[] = [];
+    const sug: unknown[] = [];
+    await streamDescription({ ...req, autofill: true }, (s) => text.push(s), new AbortController().signal, (s) => sug.push(s));
+    expect(text).toEqual(["a", "b"]);
+    expect(sug).toEqual([{ categoryId: "C1", condition: "good", price: 1200, priceReason: "似た商品" }]);
+  });
+
   it("途中のエラーイベントを AIError にする", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => sseResponse(['data: "a"\n\n', 'event: error\ndata: {"error":"blocked"}\n\n'])));
     await expect(streamDescription(req, () => {}, new AbortController().signal)).rejects.toMatchObject({ code: "blocked" });
