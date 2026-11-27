@@ -5,8 +5,10 @@ import { RouterProvider } from "@tanstack/react-router";
 import { queryClient } from "./lib/queries";
 import { router } from "./router";
 import { initAuth } from "./lib/auth";
+import { initPerf } from "./lib/perf";
 
 initAuth();
+initPerf(() => router.state.matches.at(-1)?.routeId ?? "");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

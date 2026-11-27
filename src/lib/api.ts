@@ -240,6 +240,7 @@ export const api = {
   },
   register: (body: { nickname: string }) =>
     request<User>("/api/v1/users/me", { method: "POST", body }),
+  badges: (signal?: AbortSignal) => request<{ unreadMessages: number; myTurn: number }>("/api/v1/users/me/badges", { signal }),
   user: (id: string, signal?: AbortSignal) =>
     request<User>(`/api/v1/users/${encodeURIComponent(id)}`, { signal, auth: false }),
   startConversation: (itemId: string) => request<Conversation>("/api/v1/conversations", { method: "POST", body: { itemId } }),
@@ -270,6 +271,17 @@ export const api = {
   purchase: (id: string) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
 };
+
+export interface PerfStat {
+  name: string;
+  count: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+export const perfSummary = (signal?: AbortSignal) =>
+  request<{ windowDays: number; stats: PerfStat[] }>("/api/v1/perf/summary", { signal, auth: false });
 
 export function apiOrigin(): string {
   return new URL(BASE).origin;

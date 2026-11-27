@@ -11,6 +11,9 @@ const rootRoute = createRootRoute({
       <main>
         <Outlet />
       </main>
+      <footer className="ftr">
+        <Link to="/perf">速さの計測</Link>
+      </footer>
     </>
   ),
   notFoundComponent: () => (
@@ -86,7 +89,12 @@ const editRoute = createRoute({
   },
 }).lazy(() => import("./pages/EditPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute]);
+const perfRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/perf",
+}).lazy(() => import("./pages/PerfPage").then((m) => m.Route));
+
+const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, perfRoute]);
 
 export const router = createRouter({
   routeTree,
@@ -105,8 +113,9 @@ let navStart = 0;
 router.subscribe("onBeforeNavigate", () => {
   navStart = performance.now();
 });
-router.subscribe("onRendered", (e) => {
-  if (navStart) recordNavigation(e.toLocation.pathname, performance.now() - navStart);
+router.subscribe("onRendered", () => {
+  // 送るのは実際の URL ではなくルートの形（/items/$id）。商品 ID などは送らない
+  if (navStart) recordNavigation(router.state.matches.at(-1)?.routeId ?? "", performance.now() - navStart);
   navStart = 0;
 });
 

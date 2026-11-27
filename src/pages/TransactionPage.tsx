@@ -42,6 +42,7 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
       setConfirmCancel(false);
       void qc.invalidateQueries({ queryKey: ["transaction", id] });
       void qc.invalidateQueries({ queryKey: ["transactions"] });
+      void qc.invalidateQueries({ queryKey: ["badges"] });
       void qc.invalidateQueries({ queryKey: ["item", tx.itemId] });
       void qc.invalidateQueries({ queryKey: ["items"] });
     },
