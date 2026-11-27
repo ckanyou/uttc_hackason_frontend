@@ -27,7 +27,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: 初回転送量の予算（size-limit）
+      - name: 初回に読む量の予算（scripts/size.mjs）
         run: npm run size
 
   roundtrip:

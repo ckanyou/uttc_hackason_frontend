@@ -1,0 +1,162 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createLazyRoute, Link, Navigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError, type Conversation } from "../lib/api";
+import { lastConfirmedId, mergeMessages, startPolling, type ChatMessage } from "../lib/chat";
+import { itemQuery, userQuery } from "../lib/queries";
+import { useMe } from "../lib/useAuth";
+
+export const Route = createLazyRoute("/messages/$id")({ component: ChatPage });
+
+const timeFmt = new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit" });
+const MAX_LEN = 1000;
+
+function ChatPage() {
+  const { id } = Route.useParams();
+  const { auth, me } = useMe();
+  if (auth.status === "out" || me.data === null) return <Navigate to="/login" search={{ next: `/messages/${id}` }} replace />;
+  if (!me.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  return <Chat key={id} id={id} myId={me.data.id} />;
+}
+
+function Chat({ id, myId }: { id: string; myId: string }) {
+  const qc = useQueryClient();
+  const [conv, setConv] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const listRef = useRef<HTMLOListElement>(null);
+  const stick = useRef(true); // 一番下を見ているときだけ、新着で自動スクロールする
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const pollerRef = useRef<ReturnType<typeof startPolling> | null>(null);
+
+  // 最初の読み込みと、新着の確認。画面を離れたらすべて止める。
+  useEffect(() => {
+    const ctl = new AbortController();
+    api
+      .messages(id, undefined, ctl.signal)
+      .then((v) => {
+        setConv(v.conversation);
+        setMessages((prev) => mergeMessages(prev, v.messages));
+        void qc.invalidateQueries({ queryKey: ["conversations"] }); // 一覧の未読を消す
+        pollerRef.current = startPolling({
+          tick: async (signal) => {
+            const v = await api.messages(id, lastConfirmedId(messagesRef.current), signal);
+            if (v.messages.length === 0) return false;
+            setMessages((prev) => mergeMessages(prev, v.messages));
+            return true;
+          },
+        });
+      })
+      .catch((e: unknown) => {
+        if (ctl.signal.aborted) return;
+        setError(e instanceof ApiError && e.status === 404 ? "この会話は見つかりません。" : "読み込めませんでした。");
+      });
+    return () => {
+      ctl.abort();
+      pollerRef.current?.stop();
+      pollerRef.current = null;
+    };
+  }, [id, qc]);
+
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  const otherId = conv ? (conv.buyerId === myId ? conv.sellerId : conv.buyerId) : "";
+  const other = useQuery({ ...userQuery(otherId), enabled: !!otherId });
+  const item = useQuery({ ...itemQuery(conv?.itemId ?? ""), enabled: !!conv });
+
+  async function send(body: string, retryOf?: string) {
+    const tmpId = retryOf ?? `tmp-${crypto.randomUUID()}`;
+    const tmp: ChatMessage = { id: tmpId, conversationId: id, senderId: myId, body, createdAt: new Date().toISOString(), pending: true };
+    stick.current = true;
+    // 押した瞬間に自分の吹き出しを出す（サーバーの応答を待たない）
+    setMessages((prev) => [...prev.filter((m) => m.id !== tmpId), tmp]);
+    try {
+      const saved = await api.sendMessage(id, body);
+      setMessages((prev) => mergeMessages(prev.filter((m) => m.id !== tmpId), [saved]));
+      pollerRef.current?.poke();
+    } catch {
+      setMessages((prev) => prev.map((m) => (m.id === tmpId ? { ...m, pending: false, failed: true } : m)));
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const body = text.trim();
+    if (!body || [...body].length > MAX_LEN) return;
+    setText("");
+    void send(body);
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter で送信、Shift+Enter で改行。日本語の変換中（確定前の Enter）は送らない
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      e.currentTarget.form?.requestSubmit();
+    }
+  }
+
+  if (error) return <p className="err">{error}</p>;
+  if (!conv) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+
+  const len = [...text.trim()].length;
+  return (
+    <div className="chat">
+      <div className="chat-head">
+        <Link to="/messages" className="muted">
+          ← 一覧
+        </Link>
+        <strong>{other.data?.nickname ?? "…"}</strong>
+        <Link to="/items/$id" params={{ id: conv.itemId }} className="chat-item muted">
+          {item.data?.title ?? "商品を見る"}
+        </Link>
+      </div>
+      <ol
+        className="chat-list"
+        ref={listRef}
+        aria-live="polite"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        }}
+      >
+        {messages.length === 0 && <li className="muted chat-empty">最初のメッセージを送りましょう。</li>}
+        {messages.map((m) => (
+          <li key={m.id} className={`bubble ${m.senderId === myId ? "bubble-me" : "bubble-other"}`}>
+            {/* 本文はテキストとして描画する（HTML として解釈しない） */}
+            <span className="bubble-body">{m.body}</span>
+            <span className="bubble-meta">
+              {m.pending ? "送信中…" : m.failed ? (
+                <button type="button" className="linkish" onClick={() => void send(m.body, m.id)}>
+                  送信できませんでした・再送
+                </button>
+              ) : (
+                timeFmt.format(new Date(m.createdAt))
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <form className="chat-form" onSubmit={onSubmit}>
+        <textarea
+          aria-label="メッセージ"
+          rows={2}
+          value={text}
+          maxLength={MAX_LEN + 100}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder="メッセージ（Enter で送信、Shift+Enter で改行）"
+        />
+        <button className="btn" type="submit" disabled={len === 0 || len > MAX_LEN}>
+          送信
+        </button>
+      </form>
+      {len > MAX_LEN && <span className="err-inline">1000文字までです（{len}文字）</span>}
+      <p className="muted chat-note">連絡先の交換や、アプリの外での支払いはしないでください。</p>
+    </div>
+  );
+}

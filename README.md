@@ -12,12 +12,13 @@ npm run dev            # http://localhost:5173
 ```
 
 バックエンドは `uttc_hackason_backend` で `make run-mem`（DB 不要・デモデータ入り）。
-ログインはいまは開発用（ニックネームを入れるだけ）。Firebase Auth は次の PR で追加します。
+`.env.local` に Firebase の設定（`VITE_FIREBASE_*`）が無ければ開発用ログイン（好きな ID を入れるだけ）、
+あれば Google ログインになります。開発用ログインはバックエンドのメモリモードでだけ通ります。
 
 | コマンド | 内容 |
 | --- | --- |
 | `npm run lint` / `npm run typecheck` / `npm test` | ESLint・型検査・Vitest |
-| `npm run build` → `npm run size` | 本番ビルドと転送量の予算チェック |
+| `npm run build` → `npm run size` | 本番ビルドと、初回に読む量の予算チェック（`scripts/size.mjs`） |
 | `npm run build:e2e` → `npm run test:roundtrip` | 実際の Chrome で「一覧→詳細→戻る」を200往復し、重くならないか検査 |
 
 ## 速さの仕組み
@@ -28,6 +29,8 @@ npm run dev            # http://localhost:5173
 - 一度見た画面は 30 秒間は通信せずに即表示、5 分使わないデータは捨てる（TanStack Query）
 - 画像は最初の4枚だけ優先読み込み、残りは遅延読み込み。幅・高さを指定してレイアウトのずれを防ぐ
 - ハッシュ付きの静的ファイルは1年キャッシュ（`vercel.json`）
+- **Firebase（約40KB）は初回表示に含めない**: 前回ログインしていた人は起動直後に、それ以外の人はログイン画面を開いたときに読み込む。商品を見るだけの人は一度も読み込まない
+- **出品画像は選んだ瞬間に縮小してアップロード開始**: 長辺1280pxの WebP（数MBの写真が100〜300KB程度に）にしてから送るので、フォームを書いている間に送信が終わる
 - 画面遷移の時間を計測して直近100件を保持（`src/lib/perf.ts`、のちに性能ダッシュボードへ送信）
 
 ### 計測結果（2026-11-18、ローカルの本番ビルド・モック API）
@@ -35,7 +38,7 @@ npm run dev            # http://localhost:5173
 | 指標 | 値 | 目標 |
 | --- | --- | --- |
 | 初回 HTML（インライン CSS 込み） | 1.6 KB | — |
-| 初回に読む JS 合計 | 約 108 KB（gzip） | 100 KB（**未達**: Preact への切替を検証予定。CI の上限は暫定 110 KB） |
+| 初回に読む JS 合計 | 約 105 KB（gzip、2026-11-27） | 100 KB（**未達**: Preact への切替を検証予定。CI の上限は暫定 110 KB） |
 | 画面遷移（クリック→詳細の描画、200往復） | 中央値 約 32 ms / p95 約 46 ms | 100 ms 未満 |
 | 200往復後の DOM ノード・イベントリスナー | 増減 0 | 初回比 +10% 以内 |
 | 200往復後のアプリのヒープ | +7%（後半100往復は +1.5%） | +10% 以内 |
@@ -55,6 +58,9 @@ npm run dev            # http://localhost:5173
 - API には Cookie を送らない（`credentials: "omit"`）。認証は `Authorization: Bearer` のみ → CSRF が成立しない
 - `dangerouslySetInnerHTML` と `eval` を ESLint で禁止。画像 URL は `https:` のものだけ描画
 - ソースマップを本番に出さない
+- ログインは Google（パスワードをこのサイトで扱わない）。ログイン後の戻り先はサイト内のパスだけ許す（オープンリダイレクト対策）
+- 画像は送る前にブラウザ内で描き直すので、写真の位置情報（EXIF）は Storage に残らない
+- Firebase の SDK は必要な部品（`@firebase/app`・`auth`・`storage`）だけを入れる。まとめ版の `firebase` は使わない Firestore 経由で脆弱性のある gRPC を引き込むため
 - CI で `npm audit`（High 以上で失敗）、gitleaks（CodeQL は非公開リポジトリでは有料機能のため外している）
 
 ## デプロイ（Vercel）
