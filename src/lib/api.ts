@@ -36,6 +36,28 @@ export interface Category {
   sortOrder: number;
 }
 
+export interface User {
+  id: string;
+  nickname: string;
+  campus?: string;
+  bio?: string;
+  createdAt: string;
+}
+
+export type Condition = "new" | "like_new" | "good" | "fair" | "poor" | "bad";
+export type Campus = "" | "komaba" | "hongo" | "kashiwa";
+
+export interface NewItem {
+  categoryId: string;
+  title: string;
+  description: string;
+  price: number;
+  condition: Condition;
+  campus: Campus;
+  courseCode: string;
+  images: string[];
+}
+
 export interface ItemsPage {
   items: ItemSummary[];
   nextCursor?: string;
@@ -108,6 +130,18 @@ export const api = {
     return request<ItemsPage>(`/api/v1/items${s ? `?${s}` : ""}`, { signal });
   },
   item: (id: string, signal?: AbortSignal) => request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { signal }),
+  /** 登録済みなら本人、未登録なら null。 */
+  me: async (signal?: AbortSignal): Promise<User | null> => {
+    try {
+      return await request<User>("/api/v1/users/me", { signal });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403 && e.code === "registration required") return null;
+      throw e;
+    }
+  },
+  register: (body: { nickname: string; campus: Campus }) =>
+    request<User>("/api/v1/users/me", { method: "POST", body }),
+  createItem: (body: NewItem) => request<Item>("/api/v1/items", { method: "POST", body }),
   purchase: (id: string) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
 };

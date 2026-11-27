@@ -1,0 +1,35 @@
+// 商品画像のアップロード。出品画面から動的 import される（初回表示にも、ログイン処理にも含まれない）。
+//
+// 速さのための工夫:
+// - スマホの写真（数MB）を、送る前に長辺 1280px の WebP（だいたい 100〜300KB）に縮める
+//   → アップロードが速く、一覧・詳細の表示も速くなる
+// - 画像を選んだ瞬間にアップロードを始める（フォームを書いている間に終わる）
+import { getStorage, ref, uploadBytes, getDownloadURL } from "@firebase/storage";
+import { firebaseEnabled, loadFirebase } from "./auth";
+import { shrinkImage } from "./image";
+
+/** 1枚アップロードして、表示用の https URL を返す。 */
+export async function uploadItemImage(file: File, signal?: AbortSignal): Promise<string> {
+  const blob = await shrinkImage(file);
+  signal?.throwIfAborted();
+
+  if (!firebaseEnabled) {
+    // 開発モード: 置き場がないので、見た目確認用の固定画像を返す（メモリモードのバックエンドは https なら通す）
+    return `https://placehold.co/600x600.webp?text=${encodeURIComponent(file.name.slice(0, 12))}`;
+  }
+
+  const fb = await loadFirebase();
+  const uid = fb.currentUid();
+  if (!uid) throw new Error("not signed in");
+  const ext = blob.type === "image/webp" ? "webp" : "jpg";
+  // ファイル名は推測できない乱数にする（Storage のルールで、自分のフォルダにしか書けない）
+  const path = `items/${uid}/${crypto.randomUUID()}.${ext}`;
+  const r = ref(getStorage(fb.app), path);
+  await uploadBytes(r, blob, {
+    contentType: blob.type,
+    // 同じ URL の中身は変わらない（上書き禁止のルール）ので、ブラウザに長く覚えさせる
+    cacheControl: "public, max-age=31536000, immutable",
+  });
+  signal?.throwIfAborted();
+  return getDownloadURL(r);
+}

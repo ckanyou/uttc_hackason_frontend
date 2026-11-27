@@ -45,6 +45,20 @@
       @media (min-width:900px){.detail{grid-template-columns:1fr 1fr}}
       .skel{background:var(--c-soft);border-radius:8px;min-height:240px}
       .err{padding:16px;border-radius:8px;background:#fef2f2;color:var(--c-sold)}
+      .form{max-width:560px;display:flex;flex-direction:column;gap:8px}
+      .form label{font-weight:700;margin-top:12px}
+      .form input:not([type=file]),.form select,.form textarea{width:100%;min-height:44px;padding:8px 12px;font:inherit;font-size:16px;border:1px solid var(--c-line);border-radius:8px;background:var(--c-bg)}
+      .form .btn{margin-top:16px;align-self:flex-start}
+      .form fieldset{border:0;padding:0;margin:0}
+      .form legend{font-weight:700}
+      .err-inline{color:var(--c-sold);font-size:14px}
+      .slots{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:8px 0}
+      .slot{position:relative;display:flex;align-items:center;justify-content:center;width:96px;height:96px;border-radius:8px;overflow:hidden;background:var(--c-soft)}
+      .slot img{width:100%;height:100%;object-fit:cover}
+      .slot-add{border:2px dashed var(--c-line);color:var(--c-sub);cursor:pointer;margin:0!important;font-weight:400!important}
+      .slot-badge{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;background:#000a;color:#fff;font-size:11px;text-align:center}
+      .slot-err{background:var(--c-sold)}
+      .slot-del{position:absolute;top:2px;right:2px;width:28px;height:28px;border:0;border-radius:50%;background:#000a;color:#fff}
     </style>
   </head>
   <body>
