@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, request, setTokenProvider } from "./api";
 import { formatPrice, safeImageUrl } from "./format";
-import { navigationSamples, percentile, recordNavigation } from "./perf";
+import { percentile } from "./perf";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,10 +40,7 @@ describe("format", () => {
 });
 
 describe("perf", () => {
-  it("記録は100件までしか保持しない（行き来しても増えない）", () => {
-    for (let i = 0; i < 1000; i++) recordNavigation("/", i);
-    expect(navigationSamples().length).toBe(100);
-  });
+  // 記録の上限は perf.test.ts で確かめる
   it("パーセンタイル", () => {
     const v = Array.from({ length: 100 }, (_, i) => i + 1);
     expect(percentile(v, 50)).toBe(50);

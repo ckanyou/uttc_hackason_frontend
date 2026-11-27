@@ -266,6 +266,17 @@ export const api = {
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
 };
 
+export interface PerfStat {
+  name: string;
+  count: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+export const perfSummary = (signal?: AbortSignal) =>
+  request<{ windowDays: number; stats: PerfStat[] }>("/api/v1/perf/summary", { signal, auth: false });
+
 export function apiOrigin(): string {
   return new URL(BASE).origin;
 }
