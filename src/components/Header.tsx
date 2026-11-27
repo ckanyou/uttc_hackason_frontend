@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { getUid, onAuthChange } from "../lib/auth";
+import { useAuth } from "../lib/useAuth";
 
 export function Header() {
-  const [uid, setUid] = useState(getUid);
-  useEffect(() => onAuthChange(setUid), []); // 戻り値で購読解除
+  const auth = useAuth();
+  const signedIn = auth.status !== "out"; // 復元中（loading）も「ログイン済み」の見た目にしてちらつかせない
 
   return (
     <header className="hdr">
@@ -13,7 +12,9 @@ export function Header() {
       </Link>
       <nav aria-label="メイン">
         <Link to="/">さがす</Link>
-        <Link to="/login">{uid ? "マイページ" : "ログイン"}</Link>
+        {signedIn && <Link to="/sell">出品</Link>}
+        {signedIn && <Link to="/messages">メッセージ</Link>}
+        <Link to="/login">{signedIn ? "マイページ" : "ログイン"}</Link>
       </nav>
     </header>
   );
