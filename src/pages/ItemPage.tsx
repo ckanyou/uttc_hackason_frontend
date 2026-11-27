@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createLazyRoute, Link } from "@tanstack/react-router";
+import { createLazyRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
 import { useMe } from "../lib/useAuth";
@@ -14,6 +14,12 @@ function ItemPage() {
   const q = useQuery({ ...itemQuery(id), placeholderData: () => itemPlaceholder(id) });
   const [message, setMessage] = useState<string | null>(null);
   const { auth, me } = useMe();
+  const navigate = useNavigate();
+  const ask = useMutation({
+    mutationFn: () => api.startConversation(id),
+    onSuccess: (c) => navigate({ to: "/messages/$id", params: { id: c.id } }),
+    onError: () => setMessage("メッセージを始められませんでした。"),
+  });
 
   const purchase = useMutation({
     mutationFn: () => api.purchase(id),
@@ -67,6 +73,20 @@ function ItemPage() {
             </button>
           )}
         </div>
+        {auth.status !== "out" && me.data && it.sellerId && it.sellerId !== me.data.id && (
+          <p>
+            <button className="btn btn-sub" onClick={() => ask.mutate()} disabled={ask.isPending}>
+              {ask.isPending ? "開いています…" : "出品者に質問する"}
+            </button>
+          </p>
+        )}
+        {auth.status === "out" && (
+          <p>
+            <Link to="/login" search={{ next: `/items/${id}` }} className="muted">
+              ログインすると出品者に質問できます
+            </Link>
+          </p>
+        )}
         {message && (
           <p role="status" className="muted">
             {message}

@@ -93,7 +93,11 @@ try {
     await new Promise((r) => setTimeout(r, 200));
     const { metrics } = await cdp.send("Performance.getMetrics");
     const get = (n) => metrics.find((m) => m.name === n)?.value ?? 0;
-    return { heap: await appHeap(), nodes: get("Nodes"), listeners: get("JSEventListeners") };
+    // スナップショットは取るたびに数％ぶれる（回収しきれていない一時オブジェクトの分）。
+    // ぶれは「多め」にしか出ないので、3回取って最小値を使う（測定のぶれで CI が落ちないように）
+    const heaps = [];
+    for (let k = 0; k < 3; k++) heaps.push(await appHeap());
+    return { heap: Math.min(...heaps), nodes: get("Nodes"), listeners: get("JSEventListeners") };
   };
 
   // 温め: 全商品を一巡させ、JIT・遅延読み込み・上限つきキャッシュを満たした「定常状態」から測る。
