@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { record } from "../lib/perf";
 import { AIError, aiErrorMessage, splitAnswer, streamAnswer, UNKNOWN_MARK } from "../lib/ai";
 
 const QUICK = ["書き込みや傷はありますか？", "付属品は何がありますか？", "使用期間はどのくらいですか？"];
@@ -43,6 +44,7 @@ export function AskAI({ itemId, onAskSeller }: { itemId: string; onAskSeller?: (
         patch(id, { answer });
       }, c.signal);
       patch(id, { running: false, ms: r.cached ? r.totalMs : r.firstMs, cached: r.cached });
+      record(r.cached ? "ai_qa_hit" : "ai_qa", r.cached ? r.totalMs : r.firstMs, "/items/$id");
     } catch (e) {
       if (c.signal.aborted) return;
       patch(id, { running: false, error: e instanceof AIError ? qaError(e.code) : qaError("failed") });
