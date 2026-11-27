@@ -7,6 +7,15 @@ export interface DescribeRequest {
   condition: Condition | "";
   notes: string;
   images: string[];
+  autofill?: boolean; // カテゴリ・状態・価格の提案も受け取る
+}
+
+/** AI の提案。どれも空のことがある（選択肢にない・範囲外だった）。 */
+export interface Suggestion {
+  categoryId: string;
+  condition: Condition | "";
+  price: number;
+  priceReason: string;
 }
 
 export type SSEEvent = { event: string; data: string };
@@ -51,6 +60,7 @@ export async function streamDescription(
   req: DescribeRequest,
   onText: (chunk: string) => void,
   signal: AbortSignal,
+  onSuggestion?: (s: Suggestion) => void,
 ): Promise<StreamStats> {
   const t0 = performance.now();
   let first = 0;
@@ -76,6 +86,8 @@ export async function streamDescription(
         if (ev.event === "message") {
           if (!first) first = performance.now() - t0;
           onText(JSON.parse(ev.data) as string);
+        } else if (ev.event === "attributes") {
+          onSuggestion?.(JSON.parse(ev.data) as Suggestion);
         } else if (ev.event === "error") {
           const code = (JSON.parse(ev.data) as { error?: string }).error;
           throw new AIError(code === "blocked" ? "blocked" : "failed");

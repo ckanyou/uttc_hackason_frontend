@@ -7,7 +7,8 @@ import { useMe } from "../lib/useAuth";
 import { CONDITIONS } from "../lib/labels";
 import { charCount, LIMITS, toNewItem, validateSell, type SellErrors, type SellForm } from "../lib/sell";
 import { formatPrice } from "../lib/format";
-import { AIError, aiErrorMessage, streamDescription, type StreamStats } from "../lib/ai";
+import { AIError, aiErrorMessage, streamDescription, type StreamStats, type Suggestion } from "../lib/ai";
+import { conditionLabel } from "../lib/labels";
 
 export const Route = createLazyRoute("/sell")({ component: SellPage });
 
@@ -39,6 +40,12 @@ function SellFormView() {
   const [categoryId, setCategoryId] = useState("");
   const [condition, setCondition] = useState<Condition | "">("");
   const [price, setPrice] = useState("");
+  // AI の提案。空欄だった項目には自動で入れ、どれに入れたかを覚えて「AI の提案」と表示する。
+  // 出品者が先に入れていた項目は上書きせず、「適用」ボタンで選べるようにする
+  const [sug, setSug] = useState<Suggestion | null>(null);
+  const [aiFilled, setAIFilled] = useState<Set<"categoryId" | "condition" | "price">>(new Set());
+  const current = useRef({ categoryId, condition, price });
+  current.current = { categoryId, condition, price };
   const [slots, setSlots] = useState<Slot[]>([]);
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -83,12 +90,14 @@ function SellFormView() {
           // 説明欄に書いてあるメモ（「書き込み少し」など）も材料にする
           notes: [...prev.trim()].slice(0, 500).join(""),
           images: form.images,
+          autofill: true,
         },
         (chunk) => {
           got = true;
           setDescription((d) => d + chunk);
         },
         ctl.signal,
+        applySuggestion,
       );
       setAI({ running: false, stats, prev });
     } catch (e) {
@@ -102,6 +111,67 @@ function SellFormView() {
       if (aiCtl.current === ctl) aiCtl.current = null;
     }
   }
+
+  function applySuggestion(s: Suggestion) {
+    setSug(s);
+    const now = current.current;
+    const filled = new Set<"categoryId" | "condition" | "price">();
+    if (s.categoryId && !now.categoryId) {
+      setCategoryId(s.categoryId);
+      filled.add("categoryId");
+    }
+    if (s.condition && !now.condition) {
+      setCondition(s.condition);
+      filled.add("condition");
+    }
+    if (s.price && !now.price.trim()) {
+      setPrice(String(s.price));
+      filled.add("price");
+    }
+    // 前回 AI が入れて、出品者がまだ変えていない項目の印は残す
+    setAIFilled((prev) => new Set([...prev, ...filled]));
+  }
+
+  /** 項目の横に出す「AI の提案」の印、または（出品者の値と違うとき）提案を適用するボタン。 */
+  function aiHint(field: "categoryId" | "condition" | "price") {
+    if (!sug) return null;
+    if (aiFilled.has(field)) {
+      return (
+        <span className="ai-badge">
+          AI の提案{field === "price" && sug.priceReason ? `（${sug.priceReason}）` : ""}。確かめてください
+        </span>
+      );
+    }
+    const value = field === "price" ? (sug.price ? String(sug.price) : "") : sug[field];
+    const mine = field === "price" ? price.normalize("NFKC").replace(/[,\s円¥]/g, "") : field === "categoryId" ? categoryId : condition;
+    if (!value || value === mine) return null;
+    const label =
+      field === "categoryId"
+        ? (categories.data?.find((c) => c.id === value)?.name ?? "")
+        : field === "condition"
+          ? conditionLabel[value]
+          : formatPrice(Number(value));
+    const apply = () => {
+      if (field === "categoryId") setCategoryId(value);
+      else if (field === "condition") setCondition(value as Condition);
+      else setPrice(value);
+      setAIFilled((s) => new Set(s).add(field));
+    };
+    return (
+      <button type="button" className="linkish ai-apply" onClick={apply}>
+        AI の提案: {label}
+        {field === "price" && sug.priceReason ? `（${sug.priceReason}）` : ""}・適用
+      </button>
+    );
+  }
+  // 出品者が自分で変えたら「AI の提案」の印を外す
+  const mark = (field: "categoryId" | "condition" | "price") =>
+    setAIFilled((s) => {
+      if (!s.has(field)) return s;
+      const n = new Set(s);
+      n.delete(field);
+      return n;
+    });
 
   function patchSlot(key: string, patch: Partial<Slot>) {
     setSlots((ss) => ss.map((s) => (s.key === key ? { ...s, ...patch } : s)));
@@ -232,7 +302,7 @@ function SellFormView() {
             ? "生成中…"
             : ai.stats
               ? `最初の文字まで ${(ai.stats.firstMs / 1000).toFixed(1)}秒・全体 ${(ai.stats.totalMs / 1000).toFixed(1)}秒`
-              : "写真と商品名から下書きします。説明欄のメモ（書き込みの有無など）も反映します"}
+              : "写真と商品名から、説明文・カテゴリ・状態・価格を提案します。説明欄のメモ（書き込みの有無など）も反映します"}
         </span>
       </div>
       {ai.error && <span className="err-inline">{ai.error}</span>}
@@ -251,7 +321,14 @@ function SellFormView() {
       {show("description")}
 
       <label htmlFor="cat">カテゴリ</label>
-      <select id="cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+      <select
+        id="cat"
+        value={categoryId}
+        onChange={(e) => {
+          setCategoryId(e.target.value);
+          mark("categoryId");
+        }}
+      >
         <option value="">選んでください</option>
         {categories.data?.map((c) => (
           <option key={c.id} value={c.id}>
@@ -259,10 +336,18 @@ function SellFormView() {
           </option>
         ))}
       </select>
+      {aiHint("categoryId")}
       {show("categoryId")}
 
       <label htmlFor="cond">商品の状態</label>
-      <select id="cond" value={condition} onChange={(e) => setCondition(e.target.value as Condition | "")}>
+      <select
+        id="cond"
+        value={condition}
+        onChange={(e) => {
+          setCondition(e.target.value as Condition | "");
+          mark("condition");
+        }}
+      >
         <option value="">選んでください</option>
         {CONDITIONS.map((c) => (
           <option key={c.value} value={c.value}>
@@ -270,13 +355,25 @@ function SellFormView() {
           </option>
         ))}
       </select>
+      {aiHint("condition")}
       {show("condition")}
 
       <label htmlFor="price">
         価格 <span className="muted">（300〜9,999,999円）</span>
       </label>
-      <input id="price" inputMode="numeric" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1500" />
+      <input
+        id="price"
+        inputMode="numeric"
+        autoComplete="off"
+        value={price}
+        onChange={(e) => {
+          setPrice(e.target.value);
+          mark("price");
+        }}
+        placeholder="1500"
+      />
       {!errors.price && priceNum > 0 && <span className="muted">{formatPrice(priceNum)}</span>}
+      {aiHint("price")}
       {show("price")}
 
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
