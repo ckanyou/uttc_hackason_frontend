@@ -6,6 +6,7 @@ import { devLogin, firebaseEnabled, loadFirebase, loginWithGoogle, logout } from
 import { meQuery } from "../lib/queries";
 import { safeNext, useMe } from "../lib/useAuth";
 import { MyTransactions } from "../components/MyTransactions";
+import { MyItems } from "../components/MyItems";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
 const routeApi = getRouteApi("/login");
@@ -45,6 +46,7 @@ function LoginPage() {
           出品する
         </Link>
       </p>
+      <MyItems uid={auth.uid} />
       <MyTransactions uid={auth.uid} />
       <button className="btn btn-sub" onClick={() =>
           void logout().then(() => {

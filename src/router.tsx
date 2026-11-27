@@ -80,12 +80,21 @@ const transactionRoute = createRoute({
   path: "/transactions/$id",
 }).lazy(() => import("./pages/TransactionPage").then((m) => m.Route));
 
+const editRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/items/$id/edit",
+  loader: ({ params }) => {
+    void queryClient.prefetchQuery(itemQuery(params.id));
+    void queryClient.prefetchQuery(categoriesQuery);
+  },
+}).lazy(() => import("./pages/EditPage").then((m) => m.Route));
+
 const perfRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/perf",
 }).lazy(() => import("./pages/PerfPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, perfRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, perfRoute]);
 
 export const router = createRouter({
   routeTree,

@@ -47,14 +47,13 @@ function ItemPage() {
   if (!q.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
 
   const it = q.data;
-  const img = safeImageUrl(it.images?.[0]); // API が null を返しても落ちない
+  const images = (it.images ?? []).map(safeImageUrl).filter((u): u is string => !!u); // API が null を返しても落ちない
   const onSale = it.status === "on_sale";
+  const mine = !!me.data && it.sellerId === me.data.id;
   return (
     <article className="detail">
-      <div className="thumb">
-        {img && <img src={img} alt={it.title} width={800} height={800} fetchPriority="high" decoding="async" />}
-        {!onSale && <span className="sold">SOLD</span>}
-      </div>
+      <Gallery images={images} title={it.title} sold={!onSale} />
+
       <div>
         <h1>{it.title}</h1>
         <p className="price" style={{ fontSize: 24 }}>
@@ -96,7 +95,8 @@ function ItemPage() {
           </p>
         )}
       </div>
-          {it.description !== undefined && it.sellerId && (
+          {mine && onSale && <SellerControls id={id} />}
+      {it.description !== undefined && it.sellerId && (
         <div className="detail-full">
           {auth.status === "out" ? (
             <p className="muted">
@@ -108,5 +108,66 @@ function ItemPage() {
         </div>
       )}
     </article>
+  );
+}
+
+/** 画像の切り替え。最初の1枚だけ優先して読み、ほかは小さな一覧から選ぶ。 */
+function Gallery({ images, title, sold }: { images: string[]; title: string; sold: boolean }) {
+  const [i, setI] = useState(0);
+  const cur = images[Math.min(i, images.length - 1)];
+  return (
+    <div>
+      <div className="thumb">
+        {cur && <img key={cur} src={cur} alt={`${title}（${i + 1}/${images.length}枚目）`} width={800} height={800} fetchPriority={i === 0 ? "high" : "auto"} decoding="async" />}
+        {sold && <span className="sold">SOLD</span>}
+      </div>
+      {images.length > 1 && (
+        <div className="gallery" role="group" aria-label="画像を選ぶ">
+          {images.map((u, n) => (
+            <button key={u} type="button" className={n === i ? "on" : ""} aria-current={n === i} aria-label={`${n + 1}枚目を表示`} onClick={() => setI(n)}>
+              <img src={u} alt="" width={64} height={64} loading="lazy" decoding="async" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 出品者本人だけに出す「編集」「取り下げ」。取り下げは画面内で2段階の確認。 */
+function SellerControls({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  const hide = useMutation({
+    mutationFn: () => api.hideItem(id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ["item", id] });
+      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: ["myItems"] });
+      void navigate({ to: "/login" });
+    },
+  });
+  return (
+    <div className="seller-controls">
+      <Link to="/items/$id/edit" params={{ id }} className="btn btn-sub">
+        編集する
+      </Link>
+      {confirm ? (
+        <span>
+          取り下げると、一覧にも詳細にも表示されなくなります。{" "}
+          <button className="btn btn-sub" onClick={() => hide.mutate()} disabled={hide.isPending}>
+            取り下げる
+          </button>{" "}
+          <button className="linkish" onClick={() => setConfirm(false)}>
+            やめる
+          </button>
+        </span>
+      ) : (
+        <button className="linkish" onClick={() => setConfirm(true)}>
+          出品を取り下げる
+        </button>
+      )}
+      {hide.isError && <span className="err-inline">取り下げられませんでした（購入された可能性があります）。</span>}
+    </div>
   );
 }
