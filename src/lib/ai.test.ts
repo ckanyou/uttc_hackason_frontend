@@ -76,3 +76,29 @@ describe("streamDescription", () => {
     }
   });
 });
+
+describe("streamAnswer / splitAnswer", () => {
+  it("答えを流し、覚えた答えかどうかを返す", async () => {
+    const { streamAnswer } = await import("./ai");
+    vi.stubGlobal("fetch", vi.fn(async () => sseResponse(['data: "書き込みは"\n\n', 'data: "ありません。"\n\n', 'event: done\ndata: {"cached":true}\n\n'])));
+    let text = "";
+    const r = await streamAnswer("I1", "書き込みは？", (s) => (text += s), new AbortController().signal);
+    expect(text).toBe("書き込みはありません。");
+    expect(r.cached).toBe(true);
+  });
+
+  it("【不明】の印は表示せず、分からなかったことだけを返す", async () => {
+    const { splitAnswer } = await import("./ai");
+    expect(splitAnswer("【不明】商品情報からは分かりません。")).toEqual({ text: "商品情報からは分かりません。", unknown: true });
+    expect(splitAnswer("書き込みはありません。")).toEqual({ text: "書き込みはありません。", unknown: false });
+    expect(splitAnswer("【不")).toEqual({ text: "【不", unknown: false }); // 途中まで届いた状態
+  });
+
+  it("未ログインは login", async () => {
+    const { streamAnswer, AIError } = await import("./ai");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response('{"error":"unauthorized"}', { status: 401 })));
+    const err = await streamAnswer("I1", "q", () => {}, new AbortController().signal).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AIError);
+    expect((err as InstanceType<typeof AIError>).code).toBe("login");
+  });
+});

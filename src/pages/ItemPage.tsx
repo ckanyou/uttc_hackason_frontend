@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
 import { useMe } from "../lib/useAuth";
 import { conditionLabel } from "../lib/labels";
+import { AskAI } from "../components/AskAI";
 import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
 import { formatPrice, safeImageUrl } from "../lib/format";
 
@@ -94,6 +95,17 @@ function ItemPage() {
           </p>
         )}
       </div>
+          {it.description !== undefined && it.sellerId && (
+        <div className="detail-full">
+          {auth.status === "out" ? (
+            <p className="muted">
+              <Link to="/login" search={{ next: `/items/${id}` }}>ログイン</Link>すると、この商品について AI に質問できます。
+            </p>
+          ) : (
+            <AskAI itemId={id} onAskSeller={me.data && it.sellerId !== me.data.id ? () => ask.mutate() : undefined} />
+          )}
+        </div>
+      )}
     </article>
   );
 }
