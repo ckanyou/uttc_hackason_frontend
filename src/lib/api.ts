@@ -239,6 +239,7 @@ export const api = {
   },
   register: (body: { nickname: string }) =>
     request<User>("/api/v1/users/me", { method: "POST", body }),
+  badges: (signal?: AbortSignal) => request<{ unreadMessages: number; myTurn: number }>("/api/v1/users/me/badges", { signal }),
   user: (id: string, signal?: AbortSignal) =>
     request<User>(`/api/v1/users/${encodeURIComponent(id)}`, { signal, auth: false }),
   startConversation: (itemId: string) => request<Conversation>("/api/v1/conversations", { method: "POST", body: { itemId } }),
