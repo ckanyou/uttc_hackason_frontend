@@ -1,0 +1,61 @@
+{
+  "name": "uttc-hackason-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "size": "size-limit",
+    "build:e2e": "VITE_API_BASE_URL=http://127.0.0.1:18080 vite build",
+    "test:roundtrip": "node e2e/roundtrip.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.0",
+    "@tanstack/react-router": "^1.170.46",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@size-limit/file": "^14.3.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "jsdom": "^31.0.1",
+    "puppeteer-core": "^25.18.1",
+    "size-limit": "^14.3.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "size-limit": [
+    {
+      "name": "初回に読む JS 合計（遅延読み込みのページを除く）",
+      "path": [
+        "dist/assets/*.js",
+        "!dist/assets/*Page-*.js"
+      ],
+      "limit": "110 kB",
+      "gzip": true
+    },
+    {
+      "name": "初回の HTML（インラインCSS込み）",
+      "path": "dist/index.html",
+      "limit": "4 kB",
+      "gzip": true
+    }
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

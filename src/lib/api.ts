@@ -1,0 +1,117 @@
+// バックエンド API の薄いクライアント。型はバックエンドの JSON に合わせている。
+
+export type ItemStatus = "draft" | "on_sale" | "trading" | "sold" | "hidden";
+
+export interface ItemSummary {
+  id: string;
+  title: string;
+  price: number;
+  status: ItemStatus;
+  thumbnail: string;
+  likeCount: number;
+  createdAt: string;
+}
+
+export interface Item {
+  id: string;
+  sellerId: string;
+  categoryId: string;
+  title: string;
+  description: string;
+  price: number;
+  condition: string;
+  status: ItemStatus;
+  campus?: string;
+  courseCode?: string;
+  likeCount: number;
+  images: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Category {
+  id: string;
+  parentId?: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface ItemsPage {
+  items: ItemSummary[];
+  nextCursor?: string;
+}
+
+export interface Transaction {
+  id: string;
+  itemId: string;
+  buyerId: string;
+  sellerId: string;
+  price: number;
+  status: "paid" | "handed_over" | "buyer_reviewed" | "completed" | "canceled";
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly field?: string,
+  ) {
+    super(`${status} ${code}`);
+  }
+}
+
+const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://localhost:8080";
+
+/** ログイン中なら ID トークンを返す関数（auth.ts が登録する）。 */
+let tokenProvider: () => Promise<string | null> = async () => null;
+export function setTokenProvider(fn: () => Promise<string | null>) {
+  tokenProvider = fn;
+}
+
+export async function request<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = await tokenProvider();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+
+  const res = await fetch(BASE + path, {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    signal: init.signal, // 画面を離れたら通信を中断する（溜めない）
+    credentials: "omit", // Cookie を送らない（CSRF が成立しない構成）
+  });
+  if (!res.ok) {
+    let code = "error";
+    let field: string | undefined;
+    try {
+      const b = (await res.json()) as { error?: string; field?: string };
+      code = b.error ?? code;
+      field = b.field;
+    } catch {
+      /* 本文が JSON でない */
+    }
+    throw new ApiError(res.status, code, field);
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  categories: (signal?: AbortSignal) => request<{ categories: Category[] }>("/api/v1/categories", { signal }),
+  items: (params: { cursor?: string; q?: string; category?: string } = {}, signal?: AbortSignal) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
+    const s = qs.toString();
+    return request<ItemsPage>(`/api/v1/items${s ? `?${s}` : ""}`, { signal });
+  },
+  item: (id: string, signal?: AbortSignal) => request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { signal }),
+  purchase: (id: string) =>
+    request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
+};
+
+export function apiOrigin(): string {
+  return new URL(BASE).origin;
+}
