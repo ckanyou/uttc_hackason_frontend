@@ -90,15 +90,49 @@ export function setTokenProvider(fn: () => Promise<string | null>) {
   tokenProvider = fn;
 }
 
+async function headersFor(hasBody: boolean): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  const token = await tokenProvider();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (hasBody) headers["Content-Type"] = "application/json";
+  return headers;
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  let code = "error";
+  let field: string | undefined;
+  try {
+    const b = (await res.json()) as { error?: string; field?: string };
+    code = b.error ?? code;
+    field = b.field;
+  } catch {
+    /* 本文が JSON でない */
+  }
+  return new ApiError(res.status, code, field);
+}
+
+/** SSE を返すエンドポイント用。成功なら本文のストリームを返す。 */
+export async function requestStream(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const res = await fetch(BASE + path, {
+    method: "POST",
+    headers: { ...(await headersFor(true)), Accept: "text/event-stream" },
+    body: JSON.stringify(body),
+    signal,
+    credentials: "omit",
+  });
+  if (!res.ok || !res.body) throw await toApiError(res);
+  return res.body;
+}
+
 export async function request<T>(
   path: string,
   init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  const token = await tokenProvider();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
-
+  const headers = await headersFor(init.body !== undefined);
   const res = await fetch(BASE + path, {
     method: init.method ?? "GET",
     headers,
@@ -106,18 +140,7 @@ export async function request<T>(
     signal: init.signal, // 画面を離れたら通信を中断する（溜めない）
     credentials: "omit", // Cookie を送らない（CSRF が成立しない構成）
   });
-  if (!res.ok) {
-    let code = "error";
-    let field: string | undefined;
-    try {
-      const b = (await res.json()) as { error?: string; field?: string };
-      code = b.error ?? code;
-      field = b.field;
-    } catch {
-      /* 本文が JSON でない */
-    }
-    throw new ApiError(res.status, code, field);
-  }
+  if (!res.ok) throw await toApiError(res);
   return (await res.json()) as T;
 }
 
