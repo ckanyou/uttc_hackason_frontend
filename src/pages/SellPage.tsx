@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Condition } from "../lib/api";
+import { api, ApiError, type Condition, type Item } from "../lib/api";
 import { categoriesQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { CONDITIONS } from "../lib/labels";
@@ -30,23 +30,27 @@ function SellPage() {
   return <SellFormView />;
 }
 
-function SellFormView() {
+/** 出品と編集で共通のフォーム。initial があれば編集（出品中の商品だけ）。 */
+export function SellFormView({ initial }: { initial?: Item }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const categories = useQuery(categoriesQuery);
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [condition, setCondition] = useState<Condition | "">("");
-  const [price, setPrice] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
+  const [condition, setCondition] = useState<Condition | "">((initial?.condition as Condition | undefined) ?? "");
+  const [price, setPrice] = useState(initial ? String(initial.price) : "");
   // AI の提案。空欄だった項目には自動で入れ、どれに入れたかを覚えて「AI の提案」と表示する。
   // 出品者が先に入れていた項目は上書きせず、「適用」ボタンで選べるようにする
   const [sug, setSug] = useState<Suggestion | null>(null);
   const [aiFilled, setAIFilled] = useState<Set<"categoryId" | "condition" | "price">>(new Set());
   const current = useRef({ categoryId, condition, price });
   current.current = { categoryId, condition, price };
-  const [slots, setSlots] = useState<Slot[]>([]);
+  // 編集のときは、いまの画像を「送信済み」として並べる（もう一度アップロードしない）
+  const [slots, setSlots] = useState<Slot[]>(() =>
+    (initial?.images ?? []).map((url) => ({ key: url, preview: url, status: "done" as const, url })),
+  );
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -219,9 +223,10 @@ function SellFormView() {
     setSubmitting(true);
     setServerError(null);
     try {
-      const item = await api.createItem(toNewItem(form));
+      const item = initial ? await api.updateItem(initial.id, toNewItem(form)) : await api.createItem(toNewItem(form));
       qc.setQueryData(["item", item.id], item); // 詳細画面を通信なしで即表示
       void qc.invalidateQueries({ queryKey: ["items"] });
+      void qc.invalidateQueries({ queryKey: ["myItems"] });
       await navigate({ to: "/items/$id", params: { id: item.id } });
     } catch (err) {
       setServerError(
@@ -229,7 +234,9 @@ function SellFormView() {
           ? "入力内容を確認してください。"
           : err instanceof ApiError && err.status === 429
             ? "短時間に出品しすぎです。少し待ってから再度お試しください。"
-            : "出品できませんでした。時間をおいて再度お試しください。",
+            : err instanceof ApiError && err.status === 409
+              ? "この商品は購入されたため、変更できなくなりました。"
+              : "保存できませんでした。時間をおいて再度お試しください。",
       );
       setSubmitting(false);
     }
@@ -240,7 +247,7 @@ function SellFormView() {
 
   return (
     <form className="form sell" onSubmit={(e) => void onSubmit(e)} noValidate>
-      <h1>出品する</h1>
+      <h1>{initial ? "商品を編集" : "出品する"}</h1>
 
       <fieldset>
         <legend>商品の画像（{slots.length}/{LIMITS.maxImages}）</legend>
@@ -377,7 +384,7 @@ function SellFormView() {
       {show("price")}
 
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
-        {submitting ? "出品中…" : uploading ? "画像を送信中…" : "出品する"}
+        {submitting ? "保存中…" : uploading ? "画像を送信中…" : initial ? "変更を保存" : "出品する"}
       </button>
       {serverError && <p className="err">{serverError}</p>}
     </form>

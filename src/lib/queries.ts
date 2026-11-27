@@ -1,13 +1,14 @@
 import { QueryClient, infiniteQueryOptions, queryOptions, type InfiniteData } from "@tanstack/react-query";
 import { toApiQuery, type SearchParams } from "./search";
-import { api, type ItemsPage, type ItemSummary, type Item } from "./api";
+import { api, ApiError, type ItemsPage, type ItemSummary, type Item } from "./api";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000, // 30秒以内に戻った画面は通信せず即表示
       gcTime: 5 * 60_000, // 5分使われなかったデータは捨てる（行き来しても溜まらない）
-      retry: 1,
+      // 404・403 などはやり直しても同じなので、すぐに結果を出す。通信の失敗や 5xx だけ1回やり直す
+      retry: (count, err) => count < 1 && !(err instanceof ApiError && err.status < 500),
       refetchOnWindowFocus: false,
     },
   },
@@ -92,5 +93,12 @@ export const transactionsQuery = (uid: string, role: "buying" | "selling") =>
   queryOptions({
     queryKey: ["transactions", uid, role],
     queryFn: ({ signal }) => api.transactions(role, signal),
+    staleTime: 0,
+  });
+
+export const myItemsQuery = (uid: string) =>
+  queryOptions({
+    queryKey: ["myItems", uid],
+    queryFn: ({ signal }) => api.myItems(signal),
     staleTime: 0,
   });

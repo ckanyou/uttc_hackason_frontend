@@ -219,6 +219,7 @@ export async function request<T>(
     credentials: "omit", // Cookie を送らない（CSRF が成立しない構成）
   });
   if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as T; // 本文なし（取り下げなど）
   return (await res.json()) as T;
 }
 
@@ -253,6 +254,10 @@ export const api = {
     }),
   sendMessage: (id: string, body: string) =>
     request<Message>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
+  updateItem: (id: string, body: NewItem) =>
+    request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+  hideItem: (id: string) => request<void>(`/api/v1/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  myItems: (signal?: AbortSignal) => request<ItemsPage>("/api/v1/users/me/items", { signal }).then((r) => r.items),
   createItem: (body: NewItem) => request<Item>("/api/v1/items", { method: "POST", body }),
   transaction: (id: string, signal?: AbortSignal) =>
     request<TransactionView>(`/api/v1/transactions/${encodeURIComponent(id)}`, { signal }),
