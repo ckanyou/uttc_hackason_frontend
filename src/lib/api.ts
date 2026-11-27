@@ -36,6 +36,65 @@ export interface Category {
   sortOrder: number;
 }
 
+export interface User {
+  id: string;
+  nickname: string;
+  campus?: string;
+  bio?: string;
+  createdAt: string;
+}
+
+export type Condition = "new" | "like_new" | "good" | "fair" | "poor" | "bad";
+export type Campus = "" | "komaba" | "hongo" | "kashiwa";
+
+export interface NewItem {
+  categoryId: string;
+  title: string;
+  description: string;
+  price: number;
+  condition: Condition;
+  campus: Campus;
+  courseCode: string;
+  images: string[];
+}
+
+export interface ConversationSummary {
+  id: string;
+  itemId: string;
+  itemTitle: string;
+  itemThumbnail: string;
+  otherId: string;
+  otherNickname: string;
+  role: "buyer" | "seller";
+  lastMessage: string;
+  lastMessageAt: string;
+  unread: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  itemId: string;
+  buyerId: string;
+  sellerId: string;
+  lastMessage: string;
+  lastMessageAt: string;
+  createdAt: string;
+}
+
+export interface Message {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ConversationView {
+  conversation: Conversation;
+  role: "buyer" | "seller";
+  messages: Message[];
+}
+
 export interface ItemsPage {
   items: ItemSummary[];
   nextCursor?: string;
@@ -68,15 +127,59 @@ export function setTokenProvider(fn: () => Promise<string | null>) {
   tokenProvider = fn;
 }
 
+async function headersFor(hasBody: boolean, auth = true): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  const token = auth ? await tokenProvider() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (hasBody) headers["Content-Type"] = "application/json";
+  return headers;
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  let code = "error";
+  let field: string | undefined;
+  try {
+    const b = (await res.json()) as { error?: string; field?: string };
+    code = b.error ?? code;
+    field = b.field;
+  } catch {
+    /* 本文が JSON でない */
+  }
+  return new ApiError(res.status, code, field);
+}
+
+/** SSE を返すエンドポイント用。成功なら本文のストリームを返す。 */
+export async function requestStream(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const res = await fetch(BASE + path, {
+    method: "POST",
+    headers: { ...(await headersFor(true)), Accept: "text/event-stream" },
+    body: JSON.stringify(body),
+    signal,
+    credentials: "omit",
+  });
+  if (!res.ok || !res.body) throw await toApiError(res);
+  return res.body;
+}
+
 export async function request<T>(
   path: string,
-  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    signal?: AbortSignal;
+    /**
+     * false なら ID トークンを付けない。誰でも見られる GET（商品・カテゴリ）はトークン不要で、
+     * 付けるとブラウザが URL ごとに CORS の事前確認（OPTIONS）を挟み、往復が1回増える。
+     */
+    auth?: boolean;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  const token = await tokenProvider();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
-
+  const headers = { ...(await headersFor(init.body !== undefined, init.auth ?? true)), ...init.headers };
   const res = await fetch(BASE + path, {
     method: init.method ?? "GET",
     headers,
@@ -84,30 +187,46 @@ export async function request<T>(
     signal: init.signal, // 画面を離れたら通信を中断する（溜めない）
     credentials: "omit", // Cookie を送らない（CSRF が成立しない構成）
   });
-  if (!res.ok) {
-    let code = "error";
-    let field: string | undefined;
-    try {
-      const b = (await res.json()) as { error?: string; field?: string };
-      code = b.error ?? code;
-      field = b.field;
-    } catch {
-      /* 本文が JSON でない */
-    }
-    throw new ApiError(res.status, code, field);
-  }
+  if (!res.ok) throw await toApiError(res);
   return (await res.json()) as T;
 }
 
 export const api = {
-  categories: (signal?: AbortSignal) => request<{ categories: Category[] }>("/api/v1/categories", { signal }),
+  categories: (signal?: AbortSignal) => request<{ categories: Category[] }>("/api/v1/categories", { signal, auth: false }),
   items: (params: { cursor?: string; q?: string; category?: string } = {}, signal?: AbortSignal) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
     const s = qs.toString();
-    return request<ItemsPage>(`/api/v1/items${s ? `?${s}` : ""}`, { signal });
+    return request<ItemsPage>(`/api/v1/items${s ? `?${s}` : ""}`, { signal, auth: false });
   },
-  item: (id: string, signal?: AbortSignal) => request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { signal }),
+  item: (id: string, signal?: AbortSignal) =>
+    request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { signal, auth: false }),
+  /** 登録済みなら本人、未登録なら null。 */
+  me: async (signal?: AbortSignal): Promise<User | null> => {
+    try {
+      return await request<User>("/api/v1/users/me", { signal });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403 && e.code === "registration required") return null;
+      throw e;
+    }
+  },
+  register: (body: { nickname: string; campus: Campus }) =>
+    request<User>("/api/v1/users/me", { method: "POST", body }),
+  user: (id: string, signal?: AbortSignal) =>
+    request<User>(`/api/v1/users/${encodeURIComponent(id)}`, { signal, auth: false }),
+  startConversation: (itemId: string) => request<Conversation>("/api/v1/conversations", { method: "POST", body: { itemId } }),
+  conversations: (signal?: AbortSignal) =>
+    request<{ conversations: ConversationSummary[] }>("/api/v1/conversations", { signal }).then((r) => r.conversations),
+  // 起点は URL ではなくヘッダーで送る。URL が毎回変わると事前確認のキャッシュが効かず、
+  // 新着確認のたびに OPTIONS の往復が増えるため（URL を固定すれば2時間に1回で済む）
+  messages: (id: string, after: string | undefined, signal?: AbortSignal) =>
+    request<ConversationView>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, {
+      signal,
+      headers: after ? { "X-After": after } : {},
+    }),
+  sendMessage: (id: string, body: string) =>
+    request<Message>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
+  createItem: (body: NewItem) => request<Item>("/api/v1/items", { method: "POST", body }),
   purchase: (id: string) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
 };

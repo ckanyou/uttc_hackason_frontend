@@ -1,22 +1,25 @@
 import { useState } from "react";
-import { createLazyRoute, Link } from "@tanstack/react-router";
+import { createLazyRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
-import { getUid } from "../lib/auth";
+import { useMe } from "../lib/useAuth";
+import { conditionLabel } from "../lib/labels";
 import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
 import { formatPrice, safeImageUrl } from "../lib/format";
 
 export const Route = createLazyRoute("/items/$id")({ component: ItemPage });
 
-const conditionLabel: Record<string, string> = {
-  new: "新品・未使用", like_new: "未使用に近い", good: "目立った傷や汚れなし",
-  fair: "やや傷や汚れあり", poor: "傷や汚れあり", bad: "全体的に状態が悪い",
-};
-
 function ItemPage() {
   const { id } = Route.useParams();
   const q = useQuery({ ...itemQuery(id), placeholderData: () => itemPlaceholder(id) });
   const [message, setMessage] = useState<string | null>(null);
+  const { auth, me } = useMe();
+  const navigate = useNavigate();
+  const ask = useMutation({
+    mutationFn: () => api.startConversation(id),
+    onSuccess: (c) => navigate({ to: "/messages/$id", params: { id: c.id } }),
+    onError: () => setMessage("メッセージを始められませんでした。"),
+  });
 
   const purchase = useMutation({
     mutationFn: () => api.purchase(id),
@@ -58,16 +61,32 @@ function ItemPage() {
         {it.condition && <p className="muted">商品の状態: {conditionLabel[it.condition] ?? it.condition}</p>}
         {it.description && <p style={{ whiteSpace: "pre-wrap" }}>{it.description}</p>}
         <div style={{ margin: "24px 0" }}>
-          {!getUid() ? (
-            <Link to="/login" className="btn">
+          {auth.status === "out" ? (
+            <Link to="/login" search={{ next: `/items/${id}` }} className="btn">
               ログインして購入
             </Link>
+          ) : me.data && it.sellerId === me.data.id ? (
+            <p className="muted">あなたが出品した商品です。</p>
           ) : (
             <button className="btn" disabled={!onSale || purchase.isPending} onClick={() => purchase.mutate()}>
               {onSale ? (purchase.isPending ? "処理中…" : "購入する") : "売り切れました"}
             </button>
           )}
         </div>
+        {auth.status !== "out" && me.data && it.sellerId && it.sellerId !== me.data.id && (
+          <p>
+            <button className="btn btn-sub" onClick={() => ask.mutate()} disabled={ask.isPending}>
+              {ask.isPending ? "開いています…" : "出品者に質問する"}
+            </button>
+          </p>
+        )}
+        {auth.status === "out" && (
+          <p>
+            <Link to="/login" search={{ next: `/items/${id}` }} className="muted">
+              ログインすると出品者に質問できます
+            </Link>
+          </p>
+        )}
         {message && (
           <p role="status" className="muted">
             {message}

@@ -53,3 +53,25 @@ export function itemPlaceholder(id: string): Item | undefined {
     sellerId: "", categoryId: "", description: "", condition: "",
   };
 }
+
+/** ログイン中のユーザーの登録情報。uid ごとに別のキーにして、ログインし直したら取り直す。 */
+export const meQuery = (uid: string) =>
+  queryOptions({
+    queryKey: ["me", uid],
+    queryFn: ({ signal }) => api.me(signal),
+    staleTime: 10 * 60_000,
+  });
+
+export const conversationsQuery = (uid: string) =>
+  queryOptions({
+    queryKey: ["conversations", uid],
+    queryFn: ({ signal }) => api.conversations(signal),
+    staleTime: 0, // 開くたびに確認する（変わっていなければ 304 で本文は来ない）
+  });
+
+export const userQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["user", id],
+    queryFn: ({ signal }) => api.user(id, signal),
+    staleTime: 10 * 60_000,
+  });

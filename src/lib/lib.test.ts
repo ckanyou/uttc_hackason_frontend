@@ -51,3 +51,31 @@ describe("perf", () => {
     expect(percentile([], 95)).toBe(0);
   });
 });
+
+describe("事前確認（OPTIONS）を起こさない", () => {
+  it("公開の GET にはトークンを付けない", async () => {
+    const { api } = await import("./api");
+    const fetchMock = vi.fn(async () => new Response('{"categories":[],"items":[]}', { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    setTokenProvider(async () => "dev:alice");
+    await api.categories();
+    await api.items();
+    for (const call of fetchMock.mock.calls as unknown as [string, RequestInit][]) {
+      expect((call[1].headers as Record<string, string>).Authorization).toBeUndefined();
+    }
+  });
+
+  it("DM の新着確認は URL を変えず、起点をヘッダーで送る", async () => {
+    const { api } = await import("./api");
+    const fetchMock = vi.fn(async () => new Response('{"messages":[]}', { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    setTokenProvider(async () => "dev:alice");
+    await api.messages("C1", "M1");
+    await api.messages("C1", "M2");
+    const [[u1, i1], [u2, i2]] = fetchMock.mock.calls as unknown as [[string, RequestInit], [string, RequestInit]];
+    expect(u1).toBe(u2);
+    expect((i1.headers as Record<string, string>)["X-After"]).toBe("M1");
+    expect((i2.headers as Record<string, string>)["X-After"]).toBe("M2");
+    expect((i1.headers as Record<string, string>).Authorization).toBe("Bearer dev:alice");
+  });
+});
