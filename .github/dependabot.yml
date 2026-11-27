@@ -9,10 +9,16 @@ updates:
         patterns: ["@tanstack/*"]
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      # app・auth・storage は同時にリリースされる組なので、別々の版にならないよう1つの PR にまとめる
+      firebase:
+        patterns: ["@firebase/*"]
     ignore:
       # TypeScript 7 は lint の typescript-eslint がまだ対応しておらず、npm ci が依存関係の衝突で失敗する。
       # typescript-eslint が対応したらこの ignore を外す。
       - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # 型は実際に使う Node（CI と engines は 22）に合わせる。型だけ上げると、22 に無い機能を使っても気づけない
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
