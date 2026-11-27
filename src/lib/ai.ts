@@ -51,32 +51,35 @@ export interface StreamStats {
 }
 
 export class AIError extends Error {
-  constructor(readonly code: "blocked" | "failed" | "rate_limited" | "unavailable" | "invalid" | "network") {
+  constructor(readonly code: "blocked" | "failed" | "rate_limited" | "unavailable" | "invalid" | "network" | "login") {
     super(code);
   }
 }
 
-export async function streamDescription(
-  req: DescribeRequest,
+/** AI の SSE を読み、本文の文字を onText に、名前付きのイベントを onEvent に渡す。done の data を返す。 */
+async function streamSSE(
+  path: string,
+  body: unknown,
   onText: (chunk: string) => void,
   signal: AbortSignal,
-  onSuggestion?: (s: Suggestion) => void,
-): Promise<StreamStats> {
+  onEvent?: (event: string, data: string) => void,
+): Promise<StreamStats & { done: Record<string, unknown> }> {
   const t0 = performance.now();
   let first = 0;
-  let body: ReadableStream<Uint8Array>;
+  let stream: ReadableStream<Uint8Array>;
   try {
-    body = await requestStream("/api/v1/ai/item-description", { ...req, condition: req.condition || undefined }, signal);
+    stream = await requestStream(path, body, signal);
   } catch (e) {
     if (e instanceof ApiError) {
       if (e.status === 429) throw new AIError("rate_limited");
       if (e.status === 503) throw new AIError("unavailable");
       if (e.status === 400) throw new AIError("invalid");
+      if (e.status === 401 || e.status === 403) throw new AIError("login");
     }
     if (signal.aborted) throw e;
     throw new AIError("network");
   }
-  const reader = body.getReader();
+  const reader = stream.getReader();
   const parser = new SSEParser();
   try {
     for (;;) {
@@ -86,13 +89,13 @@ export async function streamDescription(
         if (ev.event === "message") {
           if (!first) first = performance.now() - t0;
           onText(JSON.parse(ev.data) as string);
-        } else if (ev.event === "attributes") {
-          onSuggestion?.(JSON.parse(ev.data) as Suggestion);
         } else if (ev.event === "error") {
           const code = (JSON.parse(ev.data) as { error?: string }).error;
           throw new AIError(code === "blocked" ? "blocked" : "failed");
         } else if (ev.event === "done") {
-          return { firstMs: first, totalMs: performance.now() - t0 };
+          return { firstMs: first, totalMs: performance.now() - t0, done: JSON.parse(ev.data) as Record<string, unknown> };
+        } else {
+          onEvent?.(ev.event, ev.data);
         }
       }
     }
@@ -103,6 +106,44 @@ export async function streamDescription(
   throw new AIError("network");
 }
 
+export async function streamDescription(
+  req: DescribeRequest,
+  onText: (chunk: string) => void,
+  signal: AbortSignal,
+  onSuggestion?: (s: Suggestion) => void,
+): Promise<StreamStats> {
+  const { firstMs, totalMs } = await streamSSE(
+    "/api/v1/ai/item-description",
+    { ...req, condition: req.condition || undefined },
+    onText,
+    signal,
+    (event, data) => {
+      if (event === "attributes") onSuggestion?.(JSON.parse(data) as Suggestion);
+    },
+  );
+  return { firstMs, totalMs };
+}
+
+/** 答えの先頭のこの印は「商品情報からは分からない」の意味（バックエンドの ai.UnknownMark と同じ）。 */
+export const UNKNOWN_MARK = "【不明】";
+
+/** 商品への質問。cached は「以前の同じ質問の答えを即座に返した」。 */
+export async function streamAnswer(
+  itemId: string,
+  question: string,
+  onText: (chunk: string) => void,
+  signal: AbortSignal,
+): Promise<StreamStats & { cached: boolean }> {
+  const r = await streamSSE("/api/v1/ai/item-qa", { itemId, question }, onText, signal);
+  return { firstMs: r.firstMs, totalMs: r.totalMs, cached: r.done.cached === true };
+}
+
+/** 答えを表示用に分ける（印は表示せず、「分からなかった」かどうかだけを返す）。 */
+export function splitAnswer(raw: string): { text: string; unknown: boolean } {
+  const t = raw.trimStart();
+  return t.startsWith(UNKNOWN_MARK) ? { text: t.slice(UNKNOWN_MARK.length).trimStart(), unknown: true } : { text: raw, unknown: false };
+}
+
 export const aiErrorMessage: Record<AIError["code"], string> = {
   blocked: "この内容では説明文を作れませんでした。商品名やメモを見直してください。",
   failed: "説明文を作れませんでした。時間をおいて再度お試しください。",
@@ -110,4 +151,5 @@ export const aiErrorMessage: Record<AIError["code"], string> = {
   unavailable: "いまは AI を使えません。",
   invalid: "商品名か画像を入れてから使ってください。",
   network: "通信が切れました。もう一度お試しください。",
+  login: "ログインしてから使ってください。",
 };
