@@ -59,7 +59,7 @@ describe("事前確認（OPTIONS）を起こさない", () => {
     vi.stubGlobal("fetch", fetchMock);
     setTokenProvider(async () => "dev:alice");
     await api.categories();
-    await api.items();
+    await api.items("");
     for (const call of fetchMock.mock.calls as unknown as [string, RequestInit][]) {
       expect((call[1].headers as Record<string, string>).Authorization).toBeUndefined();
     }

@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
 import { categoriesQuery, itemQuery, itemsQuery, queryClient } from "./lib/queries";
 import { recordNavigation } from "./lib/perf";
+import { parseSearch, type SearchParams } from "./lib/search";
 import { Header } from "./components/Header";
 
 const rootRoute = createRootRoute({
@@ -25,8 +26,13 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  loader: () => {
-    void queryClient.prefetchInfiniteQuery(itemsQuery);
+  validateSearch: (s: Record<string, unknown>): SearchParams => parseSearch(s),
+  // 注意: 子ルートの search には、親（ルート）の検証されていない値も混ざって渡ってくる。
+  // そのまま使うと ?category=../../x のような値が API に届くので、使う側でもう一度 parseSearch を通す
+  loaderDeps: ({ search }) => parseSearch(search),
+  // 絞り込みのリンクに触れた時点で、その条件の一覧も先読みされる
+  loader: ({ deps }) => {
+    void queryClient.prefetchInfiniteQuery(itemsQuery(deps));
     void queryClient.prefetchQuery(categoriesQuery);
   },
 }).lazy(() => import("./pages/HomePage").then((m) => m.Route));

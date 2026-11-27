@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AIError, SSEParser, streamDescription } from "./ai";
 
 const enc = new TextEncoder();
-const req = { title: "本", categoryId: "", condition: "" as const, courseCode: "", notes: "", images: [] };
+const req = { title: "本", categoryId: "", condition: "" as const, notes: "", images: [] };
 
 function sseResponse(chunks: string[], status = 200) {
   const body = new ReadableStream<Uint8Array>({

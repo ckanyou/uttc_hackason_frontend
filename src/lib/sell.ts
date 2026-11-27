@@ -1,6 +1,6 @@
 // 出品フォームの入力チェック。バックエンド（internal/domain/item.go）と同じ条件にして、
 // 送信する前に画面で気づけるようにする（最終的な判定はバックエンドが行う）。
-import type { Campus, Condition, NewItem } from "./api";
+import type { Condition, NewItem } from "./api";
 
 export const LIMITS = {
   minPrice: 300,
@@ -8,7 +8,6 @@ export const LIMITS = {
   maxTitle: 80,
   maxDesc: 3000,
   maxImages: 4,
-  maxCourseCode: 32,
 } as const;
 
 export interface SellForm {
@@ -17,8 +16,6 @@ export interface SellForm {
   categoryId: string;
   condition: Condition | "";
   price: string; // 入力欄の文字列のまま持つ
-  campus: Campus;
-  courseCode: string;
   images: string[]; // アップロード済みの URL
 }
 
@@ -45,7 +42,6 @@ export function validateSell(f: SellForm): SellErrors {
   if (Number.isNaN(price) || price < LIMITS.minPrice || price > LIMITS.maxPrice) {
     e.price = "300〜9,999,999円で入力してください";
   }
-  if (f.courseCode.trim().length > LIMITS.maxCourseCode) e.courseCode = "授業コードが長すぎます";
   if (f.images.length === 0) e.images = "画像を1枚以上追加してください";
   else if (f.images.length > LIMITS.maxImages) e.images = `画像は${LIMITS.maxImages}枚までです`;
   return e;
@@ -58,8 +54,6 @@ export function toNewItem(f: SellForm): NewItem {
     categoryId: f.categoryId,
     condition: f.condition as Condition,
     price: parsePrice(f.price),
-    campus: f.campus,
-    courseCode: f.courseCode.trim(),
     images: f.images,
   };
 }

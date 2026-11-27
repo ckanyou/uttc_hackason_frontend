@@ -1,24 +1,63 @@
-import { createLazyRoute } from "@tanstack/react-router";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { itemsQuery } from "../lib/queries";
+import { useEffect, useState, type FormEvent } from "react";
+import { createLazyRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { categoriesQuery, itemsQuery } from "../lib/queries";
+import { isFiltered, parseSearch, type SearchParams } from "../lib/search";
 import { ItemCard } from "../components/ItemCard";
 
 export const Route = createLazyRoute("/")({ component: HomePage });
+const routeApi = getRouteApi("/");
 
 function HomePage() {
-  const q = useInfiniteQuery(itemsQuery);
+  const search = routeApi.useSearch({ select: parseSearch }); // router.tsx の注意を参照
+  const navigate = useNavigate({ from: "/" });
+  // 条件を変えている間は前の結果を薄く出したまま待つ（画面が空白でちらつかない）
+  const q = useInfiniteQuery({ ...itemsQuery(search), placeholderData: keepPreviousData });
+  const categories = useQuery(categoriesQuery);
+  const set = (patch: Partial<SearchParams>) =>
+    navigate({ search: (prev: SearchParams) => clean({ ...parseSearch(prev), ...patch }), replace: false });
 
-  if (q.isPending) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
-  if (q.isError) return <p className="err">商品を読み込めませんでした。時間をおいて再度お試しください。</p>;
+  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+  const catName = categories.data?.find((c) => c.id === search.category)?.name;
+  const heading = search.q ? `「${search.q}」の検索結果` : catName ? catName : isFiltered(search) ? "絞り込み結果" : "新着の商品";
 
-  const items = q.data.pages.flatMap((p) => p.items);
   return (
     <>
-      <h1>新着の商品</h1>
-      {items.length === 0 ? (
-        <p className="muted">まだ出品がありません。</p>
+      <SearchBox initial={search.q ?? ""} onSearch={(q) => set({ q: q || undefined })} />
+
+      {/* カテゴリはリンクにしておくと、触れた時点でその一覧を先読みできる（router の preload） */}
+      <nav className="chips" aria-label="カテゴリ">
+        <Link to="/" search={(prev: SearchParams) => clean({ ...parseSearch(prev), category: undefined })} className="chip" aria-current={!search.category ? "true" : undefined}>
+          すべて
+        </Link>
+        {categories.data?.map((c) => (
+          <Link key={c.id} to="/" search={(prev: SearchParams) => clean({ ...parseSearch(prev), category: c.id })} className="chip" aria-current={search.category === c.id ? "true" : undefined}>
+            {c.name}
+          </Link>
+        ))}
+      </nav>
+
+      <Filters search={search} onChange={set} />
+
+      <h1>{heading}</h1>
+      {q.isPending ? (
+        <div className="skel" aria-busy="true" aria-label="読み込み中" />
+      ) : q.isError ? (
+        <p className="err">商品を読み込めませんでした。時間をおいて再度お試しください。</p>
+      ) : items.length === 0 ? (
+        <p className="muted">
+          {isFiltered(search) ? "条件に合う商品はありませんでした。言葉を短くするか、条件を外してみてください。" : "まだ出品がありません。"}
+          {isFiltered(search) && (
+            <>
+              {" "}
+              <Link to="/" search={{}}>
+                条件をすべて外す
+              </Link>
+            </>
+          )}
+        </p>
       ) : (
-        <ul className="grid">
+        <ul className={`grid${q.isPlaceholderData ? " stale" : ""}`} aria-busy={q.isPlaceholderData}>
           {items.map((it, i) => (
             <li key={it.id}>
               <ItemCard item={it} priority={i < 4} />
@@ -34,5 +73,79 @@ function HomePage() {
         </div>
       )}
     </>
+  );
+}
+
+/** 空の条件を URL に残さない（?q=&min= のような URL にしない）。 */
+function clean(p: SearchParams): SearchParams {
+  const out: SearchParams = {};
+  for (const [k, v] of Object.entries(p) as [keyof SearchParams, SearchParams[keyof SearchParams]][]) {
+    if (v !== undefined && v !== "" && v !== false) (out as Record<string, unknown>)[k] = v;
+  }
+  return out;
+}
+
+function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: string) => void }) {
+  const [text, setText] = useState(initial);
+  useEffect(() => setText(initial), [initial]); // 戻る・進むで URL が変わったら入力欄も合わせる
+  return (
+    <form
+      role="search"
+      className="searchbox"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        onSearch(text.trim());
+      }}
+    >
+      <input
+        type="search"
+        aria-label="商品を検索"
+        placeholder="商品名・説明で検索（例: 線形代数 教科書）"
+        value={text}
+        maxLength={100}
+        enterKeyHint="search"
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button className="btn" type="submit">
+        検索
+      </button>
+    </form>
+  );
+}
+
+function Filters({ search, onChange }: { search: SearchParams; onChange: (p: Partial<SearchParams>) => void }) {
+  const [min, setMin] = useState(search.min ? String(search.min) : "");
+  const [max, setMax] = useState(search.max ? String(search.max) : "");
+  useEffect(() => {
+    setMin(search.min ? String(search.min) : "");
+    setMax(search.max ? String(search.max) : "");
+  }, [search.min, search.max]);
+  const toNum = (s: string) => {
+    const n = Number(s.normalize("NFKC").replace(/[,円¥\s]/g, ""));
+    return Number.isInteger(n) && n > 0 ? n : undefined;
+  };
+
+  return (
+    <div className="filters">
+      <label className="check">
+        <input type="checkbox" checked={!!search.onSale} onChange={(e) => onChange({ onSale: e.target.checked || undefined })} />
+        販売中のみ
+      </label>
+      <form
+        className="price-range"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onChange({ min: toNum(min), max: toNum(max) });
+        }}
+      >
+        <input inputMode="numeric" aria-label="最低価格" placeholder="下限" value={min} onChange={(e) => setMin(e.target.value)} />
+        <span>〜</span>
+        <input inputMode="numeric" aria-label="最高価格" placeholder="上限" value={max} onChange={(e) => setMax(e.target.value)} />
+        <span>円</span>
+        <button className="btn btn-sub" type="submit">
+          適用
+        </button>
+      </form>
+    </div>
   );
 }

@@ -5,7 +5,6 @@ export interface DescribeRequest {
   title: string;
   categoryId: string;
   condition: Condition | "";
-  courseCode: string;
   notes: string;
   images: string[];
 }
