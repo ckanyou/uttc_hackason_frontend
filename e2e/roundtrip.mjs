@@ -100,8 +100,12 @@ try {
     return { heap: Math.min(...heaps), nodes: get("Nodes"), listeners: get("JSEventListeners") };
   };
 
-  // 温め: 全商品を一巡させ、JIT・遅延読み込み・上限つきキャッシュを満たした「定常状態」から測る。
-  for (let i = 0; i < ids.length + 10; i++) await cycle(i);
+  // 温め: JIT・遅延読み込み・上限つきキャッシュを満たした「定常状態」から測る。
+  // 全商品の一巡だけだと、その後の数十往復で V8 の最適化に伴う一度きりの増加（約240KB）が起き、
+  // ヒープ全体が 1.7MB と小さいため +14% に見えてしまう（後半は横ばい＝リークではない）。
+  // 上限は変えずに、温めを100往復にしてこの増加が終わってから測る。
+  const WARMUP = Number(process.env.WARMUP ?? 100);
+  for (let i = 0; i < WARMUP; i++) await cycle(i);
   const before = await metrics();
   const times = [];
   let mid;
