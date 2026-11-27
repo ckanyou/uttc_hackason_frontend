@@ -13,6 +13,7 @@ export function Header() {
       <nav aria-label="メイン">
         <Link to="/">さがす</Link>
         {signedIn && <Link to="/sell">出品</Link>}
+        {signedIn && <Link to="/messages">メッセージ</Link>}
         <Link to="/login">{signedIn ? "マイページ" : "ログイン"}</Link>
       </nav>
     </header>
