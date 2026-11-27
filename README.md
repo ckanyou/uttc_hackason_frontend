@@ -33,6 +33,18 @@ npm run dev            # http://localhost:5173
 - **出品画像は選んだ瞬間に縮小してアップロード開始**: 長辺1280pxの WebP（数MBの写真が100〜300KB程度に）にしてから送るので、フォームを書いている間に送信が終わる
 - 画面遷移の時間を計測して直近100件を保持（`src/lib/perf.ts`、のちに性能ダッシュボードへ送信）
 
+### 速さの計測画面（/perf）と、阿部寛のページとの比較
+
+- 本番の `/perf`（フッターの「速さの計測」）に、実際に使った人のブラウザで測った値を表示する
+  （画面遷移・TTFB・FCP・LCP・API の処理時間・AI の最初の文字・DM の送信。この端末の値と全員の直近7日）
+- 送るのは「名前・ミリ秒・画面の種類（/items/$id）」だけ。画面が隠れる瞬間に `sendBeacon` でまとめて送る
+- 阿部寛のホームページと同じ条件で測り比べるには、手元の PC で:
+
+```sh
+CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+APP_URL=https://uttc-hackason-frontend.vercel.app node e2e/compare.mjs
+```
+
 ### 計測結果（2026-11-18、ローカルの本番ビルド・モック API）
 
 | 指標 | 値 | 目標 |

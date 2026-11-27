@@ -9,6 +9,7 @@ import { charCount, LIMITS, toNewItem, validateSell, type SellErrors, type SellF
 import { formatPrice } from "../lib/format";
 import { AIError, aiErrorMessage, streamDescription, type StreamStats, type Suggestion } from "../lib/ai";
 import { conditionLabel } from "../lib/labels";
+import { record } from "../lib/perf";
 
 export const Route = createLazyRoute("/sell")({ component: SellPage });
 
@@ -100,6 +101,7 @@ function SellFormView() {
         applySuggestion,
       );
       setAI({ running: false, stats, prev });
+      record("ai_desc", stats.firstMs, "/sell");
     } catch (e) {
       if (!got) setDescription(prev); // 何も出なかったら元の文に戻す
       if (ctl.signal.aborted) {

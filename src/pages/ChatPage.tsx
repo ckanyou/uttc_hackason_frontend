@@ -5,6 +5,7 @@ import { api, ApiError, type Conversation } from "../lib/api";
 import { lastConfirmedId, mergeMessages, startPolling, type ChatMessage } from "../lib/chat";
 import { itemQuery, userQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
+import { record } from "../lib/perf";
 
 export const Route = createLazyRoute("/messages/$id")({ component: ChatPage });
 
@@ -76,7 +77,9 @@ function Chat({ id, myId }: { id: string; myId: string }) {
     // 押した瞬間に自分の吹き出しを出す（サーバーの応答を待たない）
     setMessages((prev) => [...prev.filter((m) => m.id !== tmpId), tmp]);
     try {
+      const t0 = performance.now();
       const saved = await api.sendMessage(id, body);
+      record("dm_deliver", performance.now() - t0, "/messages/$id");
       setMessages((prev) => mergeMessages(prev.filter((m) => m.id !== tmpId), [saved]));
       pollerRef.current?.poke();
     } catch {
