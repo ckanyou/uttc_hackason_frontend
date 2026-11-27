@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 10 # 暴走して無料枠の Actions 時間を使い切らないように
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 15 # 暴走して無料枠の Actions 時間を使い切らないように
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 10 # 暴走して無料枠の Actions 時間を使い切らないように
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: 依存ライブラリの既知の脆弱性（High 以上で失敗）
