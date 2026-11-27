@@ -23,10 +23,11 @@ function ItemPage() {
 
   const purchase = useMutation({
     mutationFn: () => api.purchase(id),
-    onSuccess: () => {
-      setMessage("購入しました。取引画面は次の PR で追加します。");
+    onSuccess: (tx) => {
       void queryClient.invalidateQueries({ queryKey: ["item", id] });
       void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      void navigate({ to: "/transactions/$id", params: { id: tx.id } }); // 購入したら取引画面へ
     },
     onError: (e) => {
       const msg: Record<number, string> = {

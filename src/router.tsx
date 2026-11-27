@@ -66,7 +66,12 @@ const chatRoute = createRoute({
   path: "/messages/$id",
 }).lazy(() => import("./pages/ChatPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute]);
+const transactionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/transactions/$id",
+}).lazy(() => import("./pages/TransactionPage").then((m) => m.Route));
+
+const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute]);
 
 export const router = createRouter({
   routeTree,
