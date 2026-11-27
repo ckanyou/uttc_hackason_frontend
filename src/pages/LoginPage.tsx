@@ -5,6 +5,7 @@ import { api, ApiError, type Campus } from "../lib/api";
 import { devLogin, firebaseEnabled, loadFirebase, loginWithGoogle, logout } from "../lib/auth";
 import { meQuery } from "../lib/queries";
 import { safeNext, useMe } from "../lib/useAuth";
+import { MyTransactions } from "../components/MyTransactions";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
 const routeApi = getRouteApi("/login");
@@ -51,6 +52,7 @@ function LoginPage() {
           出品する
         </Link>
       </p>
+      <MyTransactions uid={auth.uid} />
       <button className="btn btn-sub" onClick={() =>
           void logout().then(() => {
             qc.removeQueries({ queryKey: ["me"] }); // 共用 PC で次の人に情報を残さない

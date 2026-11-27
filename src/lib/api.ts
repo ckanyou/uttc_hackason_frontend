@@ -95,6 +95,43 @@ export interface ConversationView {
   messages: Message[];
 }
 
+export type TxStatus = Transaction["status"];
+export type Role = "buyer" | "seller";
+
+export interface Review {
+  id: string;
+  transactionId: string;
+  reviewerId: string;
+  revieweeId: string;
+  rating: 1 | 2 | 3;
+  comment: string;
+  createdAt: string;
+}
+
+export interface TransactionView {
+  transaction: Transaction & { createdAt: string; updatedAt: string };
+  role: Role;
+  waitingOn?: Role;
+  itemTitle: string;
+  itemThumbnail: string;
+  otherId: string;
+  otherNickname: string;
+  reviews: Review[];
+}
+
+export interface TransactionSummary {
+  id: string;
+  itemId: string;
+  itemTitle: string;
+  itemThumbnail: string;
+  otherId: string;
+  otherNickname: string;
+  role: Role;
+  price: number;
+  status: TxStatus;
+  updatedAt: string;
+}
+
 export interface ItemsPage {
   items: ItemSummary[];
   nextCursor?: string;
@@ -227,6 +264,14 @@ export const api = {
   sendMessage: (id: string, body: string) =>
     request<Message>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
   createItem: (body: NewItem) => request<Item>("/api/v1/items", { method: "POST", body }),
+  transaction: (id: string, signal?: AbortSignal) =>
+    request<TransactionView>(`/api/v1/transactions/${encodeURIComponent(id)}`, { signal }),
+  transactions: (role: "buying" | "selling", signal?: AbortSignal) =>
+    request<{ transactions: TransactionSummary[] }>(`/api/v1/transactions?role=${role}`, { signal }).then((r) => r.transactions),
+  act: (id: string, action: "handover" | "cancel" | "review", review?: { rating: number; comment: string }) =>
+    request<Transaction>(`/api/v1/transactions/${encodeURIComponent(id)}/${action}`, { method: "POST", body: review }),
+  transactionConversation: (id: string) =>
+    request<Conversation>(`/api/v1/transactions/${encodeURIComponent(id)}/conversation`, { method: "POST" }),
   purchase: (id: string) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
 };

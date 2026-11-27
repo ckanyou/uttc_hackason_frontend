@@ -87,6 +87,24 @@
       .chat-form{display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--c-line)}
       .chat-form textarea{flex:1;min-height:44px;max-height:160px;padding:8px 12px;font:inherit;font-size:16px;border:1px solid var(--c-line);border-radius:8px;resize:vertical}
       .chat-note{font-size:12px;margin:4px 0 0}
+      .tx{max-width:640px;display:flex;flex-direction:column;gap:12px}
+      .tx-item{display:flex;gap:12px;align-items:center}
+      .steps{display:flex;list-style:none;padding:0;margin:8px 0;counter-reset:s}
+      .steps li{flex:1;text-align:center;font-size:12px;color:var(--c-sub);border-top:4px solid var(--c-line);padding-top:6px}
+      .steps li.done{border-color:var(--c-main);color:var(--c-text)}
+      .steps li.now{border-color:var(--c-main);color:var(--c-main);font-weight:700}
+      .tx-guide{padding:12px 16px;border-radius:8px;background:var(--c-soft);margin:0}
+      .tx-comment{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+      .tx-cancel{font-size:14px}
+      .rating{display:flex;gap:8px}
+      .rating label{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--c-line);border-radius:8px;font-weight:400!important;margin:0!important;cursor:pointer}
+      .rating label.on{border-color:var(--c-main);background:#eff6ff;font-weight:700!important}
+      .rating input{position:absolute;opacity:0;pointer-events:none}
+      .rating label:focus-within{outline:3px solid var(--c-main);outline-offset:2px}
+      .tabs{display:flex;gap:8px;margin:16px 0 8px}
+      .tabs button{min-height:40px;padding:0 16px;border:1px solid var(--c-line);border-radius:999px;background:var(--c-bg)}
+      .tabs button[aria-selected=true]{background:var(--c-text);color:#fff;border-color:var(--c-text)}
+      .turn{color:#fff;background:var(--c-sold);border-radius:4px;padding:0 6px;font-size:12px;font-weight:700}
       .slot-del{position:absolute;top:2px;right:2px;width:28px;height:28px;border:0;border-radius:50%;background:#000a;color:#fff}
     </style>
   </head>
