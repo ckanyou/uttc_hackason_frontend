@@ -94,3 +94,13 @@ export const transactionsQuery = (uid: string, role: "buying" | "selling") =>
     queryFn: ({ signal }) => api.transactions(role, signal),
     staleTime: 0,
   });
+
+/** ヘッダーの数。開いている間30秒ごとに確認（別タブでは止まる。変化がなければ 304） */
+export const badgesQuery = (uid: string) =>
+  queryOptions({
+    queryKey: ["badges", uid],
+    queryFn: ({ signal }) => api.badges(signal),
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });

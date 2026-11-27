@@ -28,6 +28,7 @@ function ItemPage() {
       void queryClient.invalidateQueries({ queryKey: ["item", id] });
       void queryClient.invalidateQueries({ queryKey: ["items"] });
       void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      void queryClient.invalidateQueries({ queryKey: ["badges"] });
       void navigate({ to: "/transactions/$id", params: { id: tx.id } }); // 購入したら取引画面へ
     },
     onError: (e) => {

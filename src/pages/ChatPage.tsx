@@ -40,11 +40,13 @@ function Chat({ id, myId }: { id: string; myId: string }) {
         setConv(v.conversation);
         setMessages((prev) => mergeMessages(prev, v.messages));
         void qc.invalidateQueries({ queryKey: ["conversations"] }); // 一覧の未読を消す
+        void qc.invalidateQueries({ queryKey: ["badges"] }); // ヘッダーの数も
         pollerRef.current = startPolling({
           tick: async (signal) => {
             const v = await api.messages(id, lastConfirmedId(messagesRef.current), signal);
             if (v.messages.length === 0) return false;
             setMessages((prev) => mergeMessages(prev, v.messages));
+            void qc.invalidateQueries({ queryKey: ["badges"] }); // 開いている会話の新着は読んだことになる
             return true;
           },
         });

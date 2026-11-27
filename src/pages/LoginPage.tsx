@@ -49,6 +49,7 @@ function LoginPage() {
       <button className="btn btn-sub" onClick={() =>
           void logout().then(() => {
             qc.removeQueries({ queryKey: ["me"] }); // 共用 PC で次の人に情報を残さない
+            qc.removeQueries({ queryKey: ["badges"] });
             return navigate({ to: "/" });
           })
         }>
