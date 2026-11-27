@@ -9,8 +9,6 @@ const ok: SellForm = {
   categoryId: "01JD0000000000000000000001",
   condition: "good",
   price: "1500",
-  campus: "komaba",
-  courseCode: "",
   images: ["https://firebasestorage.googleapis.com/v0/b/x/o/a.webp"],
 };
 

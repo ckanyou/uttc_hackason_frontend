@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Campus, type Condition } from "../lib/api";
+import { api, ApiError, type Condition } from "../lib/api";
 import { categoriesQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { CONDITIONS } from "../lib/labels";
@@ -26,10 +26,10 @@ function SellPage() {
     return <Navigate to="/login" search={{ next: "/sell" }} replace />;
   }
   if (auth.status === "loading" || !me.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
-  return <SellFormView defaultCampus={(me.data.campus ?? "") as Campus} />;
+  return <SellFormView />;
 }
 
-function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
+function SellFormView() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const categories = useQuery(categoriesQuery);
@@ -39,8 +39,6 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
   const [categoryId, setCategoryId] = useState("");
   const [condition, setCondition] = useState<Condition | "">("");
   const [price, setPrice] = useState("");
-  const [campus, setCampus] = useState<Campus>(defaultCampus);
-  const [courseCode, setCourseCode] = useState("");
   const [slots, setSlots] = useState<Slot[]>([]);
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -62,7 +60,7 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
   }, []);
 
   const form: SellForm = {
-    title, description, categoryId, condition, price, campus, courseCode,
+    title, description, categoryId, condition, price,
     images: slots.filter((s) => s.status === "done").map((s) => s.url!),
   };
   const errors: SellErrors = validateSell(form);
@@ -81,7 +79,7 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
     try {
       const stats = await streamDescription(
         {
-          title, categoryId, condition, courseCode,
+          title, categoryId, condition,
           // 説明欄に書いてあるメモ（「書き込み少し」など）も材料にする
           notes: [...prev.trim()].slice(0, 500).join(""),
           images: form.images,
@@ -280,20 +278,6 @@ function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
       <input id="price" inputMode="numeric" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1500" />
       {!errors.price && priceNum > 0 && <span className="muted">{formatPrice(priceNum)}</span>}
       {show("price")}
-
-      <label htmlFor="campus">受け渡しキャンパス</label>
-      <select id="campus" value={campus} onChange={(e) => setCampus(e.target.value as Campus)}>
-        <option value="komaba">駒場</option>
-        <option value="hongo">本郷</option>
-        <option value="kashiwa">柏</option>
-        <option value="">指定しない</option>
-      </select>
-
-      <label htmlFor="course">
-        授業コード <span className="muted">（教科書の場合。任意）</span>
-      </label>
-      <input id="course" value={courseCode} maxLength={LIMITS.maxCourseCode} onChange={(e) => setCourseCode(e.target.value)} />
-      {show("courseCode")}
 
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
         {submitting ? "出品中…" : uploading ? "画像を送信中…" : "出品する"}

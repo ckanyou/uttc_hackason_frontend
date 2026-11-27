@@ -1,4 +1,5 @@
 import { QueryClient, infiniteQueryOptions, queryOptions, type InfiniteData } from "@tanstack/react-query";
+import { toApiQuery, type SearchParams } from "./search";
 import { api, type ItemsPage, type ItemSummary, type Item } from "./api";
 
 export const queryClient = new QueryClient({
@@ -18,21 +19,25 @@ export const categoriesQuery = queryOptions({
   staleTime: 60 * 60_000,
 });
 
-export const itemsQuery = infiniteQueryOptions({
-  queryKey: ["items", "latest"],
-  queryFn: ({ pageParam, signal }) => api.items({ cursor: pageParam }, signal),
-  initialPageParam: undefined as string | undefined,
-  getNextPageParam: (last: ItemsPage) => last.nextCursor,
-  // 戻ってきたときに読み込むのは最大3ページ分だけにする（DOM とメモリを増やしすぎない）
-  maxPages: 3,
-});
+/** 検索条件ごとの一覧。条件なし（トップ）もこれ。 */
+export const itemsQuery = (p: SearchParams = {}) =>
+  infiniteQueryOptions({
+    queryKey: ["items", toApiQuery(p)],
+    queryFn: ({ pageParam, signal }) => api.items(toApiQuery(p, pageParam), signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: ItemsPage) => last.nextCursor,
+    // 戻ってきたときに読み込むのは最大3ページ分だけにする（DOM とメモリを増やしすぎない）
+    maxPages: 3,
+  });
 
 /** 一覧で見えていた情報（タイトル・価格・サムネイル）を探す。詳細画面の初期表示に使う。 */
 export function summaryFromList(id: string): ItemSummary | undefined {
-  const data = queryClient.getQueryData<InfiniteData<ItemsPage>>(itemsQuery.queryKey);
-  for (const page of data?.pages ?? []) {
-    const hit = page.items.find((i) => i.id === id);
-    if (hit) return hit;
+  // トップでも検索結果でも、いまキャッシュにある一覧のどれかに載っていれば使う
+  for (const [, data] of queryClient.getQueriesData<InfiniteData<ItemsPage>>({ queryKey: ["items"] })) {
+    for (const page of data?.pages ?? []) {
+      const hit = page.items.find((i) => i.id === id);
+      if (hit) return hit;
+    }
   }
   return undefined;
 }

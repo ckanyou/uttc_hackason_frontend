@@ -21,8 +21,6 @@ export interface Item {
   price: number;
   condition: string;
   status: ItemStatus;
-  campus?: string;
-  courseCode?: string;
   likeCount: number;
   images: string[];
   createdAt: string;
@@ -39,13 +37,11 @@ export interface Category {
 export interface User {
   id: string;
   nickname: string;
-  campus?: string;
   bio?: string;
   createdAt: string;
 }
 
 export type Condition = "new" | "like_new" | "good" | "fair" | "poor" | "bad";
-export type Campus = "" | "komaba" | "hongo" | "kashiwa";
 
 export interface NewItem {
   categoryId: string;
@@ -53,8 +49,6 @@ export interface NewItem {
   description: string;
   price: number;
   condition: Condition;
-  campus: Campus;
-  courseCode: string;
   images: string[];
 }
 
@@ -230,12 +224,8 @@ export async function request<T>(
 
 export const api = {
   categories: (signal?: AbortSignal) => request<{ categories: Category[] }>("/api/v1/categories", { signal, auth: false }),
-  items: (params: { cursor?: string; q?: string; category?: string } = {}, signal?: AbortSignal) => {
-    const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
-    const s = qs.toString();
-    return request<ItemsPage>(`/api/v1/items${s ? `?${s}` : ""}`, { signal, auth: false });
-  },
+  items: (query: string, signal?: AbortSignal) =>
+    request<ItemsPage>(`/api/v1/items${query ? `?${query}` : ""}`, { signal, auth: false }),
   item: (id: string, signal?: AbortSignal) =>
     request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { signal, auth: false }),
   /** 登録済みなら本人、未登録なら null。 */
@@ -247,7 +237,7 @@ export const api = {
       throw e;
     }
   },
-  register: (body: { nickname: string; campus: Campus }) =>
+  register: (body: { nickname: string }) =>
     request<User>("/api/v1/users/me", { method: "POST", body }),
   user: (id: string, signal?: AbortSignal) =>
     request<User>(`/api/v1/users/${encodeURIComponent(id)}`, { signal, auth: false }),

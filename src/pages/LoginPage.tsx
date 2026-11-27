@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createLazyRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Campus } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { devLogin, firebaseEnabled, loadFirebase, loginWithGoogle, logout } from "../lib/auth";
 import { meQuery } from "../lib/queries";
 import { safeNext, useMe } from "../lib/useAuth";
@@ -9,13 +9,6 @@ import { MyTransactions } from "../components/MyTransactions";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
 const routeApi = getRouteApi("/login");
-
-const CAMPUS: { value: Campus; label: string }[] = [
-  { value: "komaba", label: "駒場" },
-  { value: "hongo", label: "本郷" },
-  { value: "kashiwa", label: "柏" },
-  { value: "", label: "指定しない" },
-];
 
 function LoginPage() {
   const { auth, me } = useMe();
@@ -104,7 +97,6 @@ function GoogleLogin() {
 function RegisterForm({ uid }: { uid: string }) {
   const qc = useQueryClient();
   const [nickname, setNickname] = useState("");
-  const [campus, setCampus] = useState<Campus>("komaba");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -113,7 +105,7 @@ function RegisterForm({ uid }: { uid: string }) {
     setBusy(true);
     setError(null);
     try {
-      const u = await api.register({ nickname: nickname.trim(), campus });
+      const u = await api.register({ nickname: nickname.trim() });
       qc.setQueryData(meQuery(uid).queryKey, u);
     } catch (err) {
       setError(err instanceof ApiError && err.field === "nickname" ? "ニックネームは1〜20文字です。" : "登録できませんでした。");
@@ -128,14 +120,6 @@ function RegisterForm({ uid }: { uid: string }) {
       <p className="muted">取引相手に表示される名前を決めてください。</p>
       <label htmlFor="nick">ニックネーム（20文字まで）</label>
       <input id="nick" required maxLength={20} value={nickname} onChange={(e) => setNickname(e.target.value)} />
-      <label htmlFor="campus">よく使うキャンパス</label>
-      <select id="campus" value={campus} onChange={(e) => setCampus(e.target.value as Campus)}>
-        {CAMPUS.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.label}
-          </option>
-        ))}
-      </select>
       <button className="btn" type="submit" disabled={busy || !nickname.trim()}>
         {busy ? "登録中…" : "登録する"}
       </button>
