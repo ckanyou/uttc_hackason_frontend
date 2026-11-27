@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError, type Campus, type Condition } from "../lib/api";
+import { categoriesQuery } from "../lib/queries";
+import { useMe } from "../lib/useAuth";
+import { CONDITIONS } from "../lib/labels";
+import { charCount, LIMITS, toNewItem, validateSell, type SellErrors, type SellForm } from "../lib/sell";
+import { formatPrice } from "../lib/format";
+
+export const Route = createLazyRoute("/sell")({ component: SellPage });
+
+interface Slot {
+  key: string;
+  preview: string; // この端末の中だけの blob: URL（表示用）
+  status: "uploading" | "done" | "error";
+  url?: string;
+  error?: string;
+}
+
+function SellPage() {
+  const { auth, me } = useMe();
+  if (auth.status === "out" || (auth.status === "in" && me.data === null)) {
+    // 未ログイン・未登録はログイン画面へ（終わったらここに戻る）
+    return <Navigate to="/login" search={{ next: "/sell" }} replace />;
+  }
+  if (auth.status === "loading" || !me.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  return <SellFormView defaultCampus={(me.data.campus ?? "") as Campus} />;
+}
+
+function SellFormView({ defaultCampus }: { defaultCampus: Campus }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const categories = useQuery(categoriesQuery);
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [condition, setCondition] = useState<Condition | "">("");
+  const [price, setPrice] = useState("");
+  const [campus, setCampus] = useState<Campus>(defaultCampus);
+  const [courseCode, setCourseCode] = useState("");
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [touched, setTouched] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // アップロード中の通信と、プレビュー用 URL を画面を離れるときに必ず片付ける（行き来してもメモリが溜まらない）
+  const controllers = useRef(new Map<string, AbortController>());
+  const previews = useRef(new Set<string>());
+  useEffect(() => {
+    const ctl = controllers.current;
+    const pv = previews.current;
+    return () => {
+      ctl.forEach((c) => c.abort());
+      pv.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, []);
+
+  const form: SellForm = {
+    title, description, categoryId, condition, price, campus, courseCode,
+    images: slots.filter((s) => s.status === "done").map((s) => s.url!),
+  };
+  const errors: SellErrors = validateSell(form);
+  const uploading = slots.some((s) => s.status === "uploading");
+  const canSubmit = Object.keys(errors).length === 0 && !uploading && !submitting;
+
+  function patchSlot(key: string, patch: Partial<Slot>) {
+    setSlots((ss) => ss.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+  }
+
+  async function onPick(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []).slice(0, LIMITS.maxImages - slots.length);
+    e.target.value = ""; // 同じファイルをもう一度選べるようにする
+    if (files.length === 0) return;
+    const { uploadItemImage } = await import("../lib/upload"); // 画像を選んだ人だけが読み込む
+    for (const file of files) {
+      const key = crypto.randomUUID();
+      const preview = URL.createObjectURL(file);
+      previews.current.add(preview);
+      const ctl = new AbortController();
+      controllers.current.set(key, ctl);
+      setSlots((ss) => [...ss, { key, preview, status: "uploading" }]);
+      // 選んだ瞬間に並行してアップロードを始める
+      uploadItemImage(file, ctl.signal)
+        .then((url) => patchSlot(key, { status: "done", url }))
+        .catch((err: unknown) => {
+          if (ctl.signal.aborted) return;
+          patchSlot(key, { status: "error", error: err instanceof Error && /[ぁ-ん]/.test(err.message) ? err.message : "アップロードに失敗しました" });
+        })
+        .finally(() => controllers.current.delete(key));
+    }
+  }
+
+  function removeSlot(key: string) {
+    controllers.current.get(key)?.abort();
+    setSlots((ss) => {
+      const s = ss.find((x) => x.key === key);
+      if (s) {
+        URL.revokeObjectURL(s.preview);
+        previews.current.delete(s.preview);
+      }
+      return ss.filter((x) => x.key !== key);
+    });
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setTouched(true);
+    if (!canSubmit) return;
+    setSubmitting(true);
+    setServerError(null);
+    try {
+      const item = await api.createItem(toNewItem(form));
+      qc.setQueryData(["item", item.id], item); // 詳細画面を通信なしで即表示
+      void qc.invalidateQueries({ queryKey: ["items"] });
+      await navigate({ to: "/items/$id", params: { id: item.id } });
+    } catch (err) {
+      setServerError(
+        err instanceof ApiError && err.status === 400
+          ? "入力内容を確認してください。"
+          : err instanceof ApiError && err.status === 429
+            ? "短時間に出品しすぎです。少し待ってから再度お試しください。"
+            : "出品できませんでした。時間をおいて再度お試しください。",
+      );
+      setSubmitting(false);
+    }
+  }
+
+  const show = (k: keyof SellForm) => (touched && errors[k] ? <span className="err-inline">{errors[k]}</span> : null);
+  const priceNum = Number(price.normalize("NFKC").replace(/[,\s円¥]/g, ""));
+
+  return (
+    <form className="form sell" onSubmit={(e) => void onSubmit(e)} noValidate>
+      <h1>出品する</h1>
+
+      <fieldset>
+        <legend>商品の画像（{slots.length}/{LIMITS.maxImages}）</legend>
+        <ul className="slots">
+          {slots.map((s, i) => (
+            <li key={s.key} className="slot">
+              <img src={s.preview} alt={`画像${i + 1}`} width={96} height={96} />
+              {s.status === "uploading" && <span className="slot-badge">送信中</span>}
+              {s.status === "error" && <span className="slot-badge slot-err">{s.error}</span>}
+              <button type="button" className="slot-del" aria-label={`画像${i + 1}を削除`} onClick={() => removeSlot(s.key)}>
+                ×
+              </button>
+            </li>
+          ))}
+          {slots.length < LIMITS.maxImages && (
+            <li>
+              <label className="slot slot-add">
+                ＋ 追加
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple onChange={(e) => void onPick(e)} hidden />
+              </label>
+            </li>
+          )}
+        </ul>
+        <span className="muted">1枚目が一覧に表示されます。送る前に自動で縮小し、位置情報は取り除きます。</span>
+        {show("images")}
+      </fieldset>
+
+      <label htmlFor="title">商品名</label>
+      <input id="title" value={title} maxLength={LIMITS.maxTitle} onChange={(e) => setTitle(e.target.value)} />
+      {show("title")}
+
+      <label htmlFor="desc">
+        商品の説明 <span className="muted">（{charCount(description)}/{LIMITS.maxDesc}）</span>
+      </label>
+      {/* 次の PR で「AI で説明文を作る」ボタンをここに置く */}
+      <textarea id="desc" rows={6} value={description} onChange={(e) => setDescription(e.target.value)} />
+      {show("description")}
+
+      <label htmlFor="cat">カテゴリ</label>
+      <select id="cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <option value="">選んでください</option>
+        {categories.data?.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      {show("categoryId")}
+
+      <label htmlFor="cond">商品の状態</label>
+      <select id="cond" value={condition} onChange={(e) => setCondition(e.target.value as Condition | "")}>
+        <option value="">選んでください</option>
+        {CONDITIONS.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+      {show("condition")}
+
+      <label htmlFor="price">
+        価格 <span className="muted">（300〜9,999,999円）</span>
+      </label>
+      <input id="price" inputMode="numeric" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1500" />
+      {!errors.price && priceNum > 0 && <span className="muted">{formatPrice(priceNum)}</span>}
+      {show("price")}
+
+      <label htmlFor="campus">受け渡しキャンパス</label>
+      <select id="campus" value={campus} onChange={(e) => setCampus(e.target.value as Campus)}>
+        <option value="komaba">駒場</option>
+        <option value="hongo">本郷</option>
+        <option value="kashiwa">柏</option>
+        <option value="">指定しない</option>
+      </select>
+
+      <label htmlFor="course">
+        授業コード <span className="muted">（教科書の場合。任意）</span>
+      </label>
+      <input id="course" value={courseCode} maxLength={LIMITS.maxCourseCode} onChange={(e) => setCourseCode(e.target.value)} />
+      {show("courseCode")}
+
+      <button className="btn" type="submit" disabled={submitting || (touched && !canSubmit)}>
+        {submitting ? "出品中…" : uploading ? "画像を送信中…" : "出品する"}
+      </button>
+      {serverError && <p className="err">{serverError}</p>}
+    </form>
+  );
+}

@@ -42,9 +42,21 @@ const itemRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
+  // ログイン後の戻り先（検証は safeNext で行う）
+  validateSearch: (s: Record<string, unknown>): { next?: string } => ({
+    next: typeof s.next === "string" ? s.next : undefined,
+  }),
 }).lazy(() => import("./pages/LoginPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute]);
+const sellRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sell",
+  loader: () => {
+    void queryClient.prefetchQuery(categoriesQuery);
+  },
+}).lazy(() => import("./pages/SellPage").then((m) => m.Route));
+
+const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute]);
 
 export const router = createRouter({
   routeTree,
