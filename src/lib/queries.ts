@@ -80,6 +80,9 @@ export const userQuery = (id: string) =>
     queryKey: ["user", id],
     queryFn: ({ signal }) => api.user(id, signal),
     staleTime: 60_000,
+    // 商品ページを開くたびに出品者を引くので、失敗した（いない・落ちている）ときに毎回取り直さない。
+    // 取り直し続けると、200往復テストで JS ヒープが増え続けた（失敗の記録が積み上がる）
+    retryOnMount: false,
   });
 
 export const userItemsQuery = (id: string) =>

@@ -180,6 +180,7 @@ function SellerControls({ id }: { id: string }) {
 /** 出品者の名前と評価。プロフィール画面へのリンク（触れた時点でプロフィールを先読み）。 */
 function SellerLink({ id }: { id: string }) {
   const u = useQuery(userQuery(id));
+  if (u.isError) return null; // 出品者が引けなくても商品は見られる
   if (!u.data) return <p className="muted">出品者: …</p>;
   const r = u.data.ratings;
   return (
