@@ -67,6 +67,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [checking, setChecking] = useState(false); // 出品前チェック（写真と内容の確認）の最中
   // 出品前チェックで注意が出たときの内容と、「このまま出品する」を押した内容（同じ内容なら聞き直さない）
   const [check, setCheck] = useState<(ItemCheck & { sig: string }) | null>(null);
   const [confirmed, setConfirmed] = useState<string | null>(null);
@@ -260,13 +261,17 @@ export function SellFormView({ initial }: { initial?: Item }) {
     setServerError(null);
     const body = toNewItem(form);
     // 出品前のチェック。内容が前回の確認から変わっていなければ聞き直さない。
-    // チェックが失敗・時間切れでも出品は止めない（チェックは補助。最大4秒だけ待つ）
-    const sig = JSON.stringify([body.title, body.description, body.categoryId, body.price]);
+    // チェックが失敗・時間切れでも出品は止めない（チェックは補助。写真も見るので最大8秒だけ待つ）
+    const sig = JSON.stringify([body.title, body.description, body.categoryId, body.condition, body.price, body.images.slice(0, 2)]);
     if (confirmed !== sig && okSig !== sig) {
+      setChecking(true);
       try {
         const c = await api.checkItem(
-          { title: body.title, description: body.description, categoryId: body.categoryId, price: body.price },
-          AbortSignal.timeout(4000),
+          {
+            title: body.title, description: body.description, categoryId: body.categoryId,
+            condition: body.condition, price: body.price, images: body.images.slice(0, 2),
+          },
+          AbortSignal.timeout(8000),
         );
         if (c.level !== "ok") {
           setCheck({ ...c, sig });
@@ -275,6 +280,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
         }
       } catch {
         /* チェックできなくても出品はできる */
+      } finally {
+        setChecking(false);
       }
     }
     try {
@@ -509,7 +516,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
       </fieldset>
 
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
-        {submitting ? "保存中…" : uploading ? "画像を送信中…" : initial ? "変更を保存" : "出品する"}
+        {checking ? "写真と内容を確認中…" : submitting ? "保存中…" : uploading ? "画像を送信中…" : initial ? "変更を保存" : "出品する"}
       </button>
       {check && (
         <div className={`item-check item-check-${check.level}`} role="alert">
