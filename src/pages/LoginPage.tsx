@@ -12,6 +12,7 @@ import { MyLikes } from "../components/MyLikes";
 import { transactionsQuery } from "../lib/queries";
 import { setMyIdHint } from "../lib/myid";
 import { ProfileForm } from "../components/ProfileForm";
+import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
 const routeApi = getRouteApi("/login");
@@ -33,22 +34,22 @@ function LoginPage() {
   }, [me.data, next, navigate]);
 
   if (auth.status === "loading" || (auth.status === "in" && me.isPending)) {
-    return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+    return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   }
   if (auth.status === "out") return firebaseEnabled ? <GoogleLogin /> : <DevLogin />;
-  if (me.isError) return <p className="err">ユーザー情報を読み込めませんでした。時間をおいて再度お試しください。</p>;
+  if (me.isError) return <p className="err">{t("ユーザー情報を読み込めませんでした。時間をおいて再度お試しください。")}</p>;
   if (me.data === null) return <RegisterForm uid={auth.uid} />;
 
   return (
     <div className="mypage">
       <div className="mypage-head">
-        <h1>マイページ</h1>
+        <h1>{t("マイページ")}</h1>
         <Link to="/sell" className="btn">
-          出品する
+          {t("出品する")}
         </Link>
       </div>
       {me.data && <ProfileForm uid={auth.uid} me={me.data} />}
-      {auth.email && <p className="muted">{auth.email} でログイン中</p>}
+      {auth.email && <p className="muted">{t("{email} でログイン中", { email: auth.email })}</p>}
       <MyTabs uid={auth.uid} tab={tab ?? "buying"} />
       <button className="btn btn-sub" onClick={() =>
           void logout().then(() => {
@@ -59,7 +60,7 @@ function LoginPage() {
             return navigate({ to: "/" });
           })
         }>
-        ログアウト
+        {t("ログアウト")}
       </button>
     </div>
   );
@@ -80,8 +81,8 @@ function GoogleLogin() {
       if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
         setError(
           code === "auth/popup-blocked"
-            ? "ポップアップがブロックされました。ブラウザの設定で許可してください。"
-            : "ログインできませんでした。時間をおいて再度お試しください。",
+            ? t("ポップアップがブロックされました。ブラウザの設定で許可してください。")
+            : t("ログインできませんでした。時間をおいて再度お試しください。"),
         );
       }
     } finally {
@@ -91,10 +92,10 @@ function GoogleLogin() {
 
   return (
     <div className="form">
-      <h1>ログイン</h1>
-      <p className="muted">Google アカウントでログインします。パスワードはこのサイトに送られません。</p>
+      <h1>{t("ログイン")}</h1>
+      <p className="muted">{t("Google アカウントでログインします。パスワードはこのサイトに送られません。")}</p>
       <button className="btn" onClick={() => void onClick()} disabled={busy}>
-        {busy ? "ログイン中…" : "Google でログイン"}
+        {busy ? t("ログイン中…") : t("Google でログイン")}
       </button>
       {error && <p className="err">{error}</p>}
     </div>
@@ -115,7 +116,7 @@ function RegisterForm({ uid }: { uid: string }) {
       const u = await api.register({ nickname: nickname.trim() });
       qc.setQueryData(meQuery(uid).queryKey, u);
     } catch (err) {
-      setError(err instanceof ApiError && err.field === "nickname" ? "ニックネームは1〜20文字です。" : "登録できませんでした。");
+      setError(err instanceof ApiError && err.field === "nickname" ? t("ニックネームは1〜20文字です。") : t("登録できませんでした。"));
     } finally {
       setBusy(false);
     }
@@ -123,12 +124,12 @@ function RegisterForm({ uid }: { uid: string }) {
 
   return (
     <form className="form" onSubmit={(e) => void onSubmit(e)}>
-      <h1>はじめに</h1>
-      <p className="muted">取引相手に表示される名前を決めてください。</p>
-      <label htmlFor="nick">ニックネーム（20文字まで）</label>
+      <h1>{t("はじめに")}</h1>
+      <p className="muted">{t("取引相手に表示される名前を決めてください。")}</p>
+      <label htmlFor="nick">{t("ニックネーム（20文字まで）")}</label>
       <input id="nick" required maxLength={20} value={nickname} onChange={(e) => setNickname(e.target.value)} />
       <button className="btn" type="submit" disabled={busy || !nickname.trim()}>
-        {busy ? "登録中…" : "登録する"}
+        {busy ? t("登録中…") : t("登録する")}
       </button>
       {error && <p className="err">{error}</p>}
     </form>
@@ -146,11 +147,11 @@ function DevLogin() {
         if (name.trim()) devLogin(name.trim());
       }}
     >
-      <h1>ログイン（開発用）</h1>
-      <label htmlFor="uid">好きな ID</label>
+      <h1>{t("ログイン（開発用）")}</h1>
+      <label htmlFor="uid">{t("好きな ID")}</label>
       <input id="uid" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} />
       <button className="btn" type="submit">
-        ログイン
+        {t("ログイン")}
       </button>
     </form>
   );
@@ -177,20 +178,20 @@ function MyTabs({ uid, tab }: { uid: string; tab: "buying" | "selling" | "likes"
   };
   return (
     <section>
-      <div className="tabs" role="tablist" aria-label="マイページ">
-        {TABS.map((t) => (
+      <div className="tabs" role="tablist" aria-label={t("マイページ")}>
+        {TABS.map((x) => (
           <button
-            key={t.key}
-            id={`tab-${t.key}`}
+            key={x.key}
+            id={`tab-${x.key}`}
             role="tab"
-            aria-selected={tab === t.key}
+            aria-selected={tab === x.key}
             aria-controls="mypage-panel"
-            onClick={() => void navigate({ to: "/login", search: t.key === "buying" ? {} : { tab: t.key }, replace: true })}
+            onClick={() => void navigate({ to: "/login", search: x.key === "buying" ? {} : { tab: x.key }, replace: true })}
           >
-            {t.label}
-            {turns[t.key] > 0 && (
-              <span className="count" aria-label={`${turns[t.key]}件があなたの番`}>
-                {turns[t.key]}
+            {t(x.label)}
+            {turns[x.key] > 0 && (
+              <span className="count" aria-label={t("{n}件があなたの番", { n: turns[x.key] })}>
+                {turns[x.key]}
               </span>
             )}
           </button>

@@ -7,6 +7,7 @@ import { getMyIdHint } from "../lib/myid";
 import { api } from "../lib/api";
 import { fromIntent, isFiltered, parseSearch, type SearchParams } from "../lib/search";
 import { ItemCard } from "../components/ItemCard";
+import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/")({ component: HomePage });
 const routeApi = getRouteApi("/");
@@ -19,12 +20,12 @@ function HomePage() {
   return (
     <>
       {signedIn && (
-        <div className="tabs" role="tablist" aria-label="さがす">
+        <div className="tabs" role="tablist" aria-label={t("さがす")}>
           <Link to="/" search={{}} role="tab" aria-selected={!mine} className="tab">
-            さがす
+            {t("さがす")}
           </Link>
           <Link to="/" search={{ view: "mine" }} role="tab" aria-selected={mine} className="tab">
-            自分の出品
+            {t("自分の出品")}
           </Link>
         </div>
       )}
@@ -39,19 +40,19 @@ function MyListings() {
   const uid = auth.status === "in" ? auth.uid : "";
   const q = useQuery({ ...myItemsQuery(uid), enabled: !!uid });
   if (!q.data) {
-    if (q.isError) return <p className="err">自分の出品を読み込めませんでした。</p>;
-    return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+    if (q.isError) return <p className="err">{t("自分の出品を読み込めませんでした。")}</p>;
+    return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   }
   return (
     <>
       <div className="mypage-head">
-        <h1>自分の出品（{q.data.length}）</h1>
+        <h1>{t("自分の出品（{n}）", { n: q.data.length })}</h1>
         <Link to="/sell" className="btn">
-          出品する
+          {t("出品する")}
         </Link>
       </div>
       {q.data.length === 0 ? (
-        <p className="muted">まだ出品していません。</p>
+        <p className="muted">{t("まだ出品していません。")}</p>
       ) : (
         <ul className="grid">
           {q.data.map((it, i) => (
@@ -79,7 +80,7 @@ function SearchView({ search }: { search: SearchParams }) {
 
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const catName = categories.data?.find((c) => c.id === search.category)?.name;
-  const heading = search.q ? `「${search.q}」の検索結果` : catName ? catName : isFiltered(search) ? "絞り込み結果" : "新着の商品";
+  const heading = search.q ? t("「{q}」の検索結果", { q: search.q }) : catName ? t(catName) : isFiltered(search) ? t("絞り込み結果") : t("新着の商品");
 
   return (
     <>
@@ -91,13 +92,13 @@ function SearchView({ search }: { search: SearchParams }) {
       />
 
       {/* カテゴリはリンクにしておくと、触れた時点でその一覧を先読みできる（router の preload） */}
-      <nav className="chips" aria-label="カテゴリ">
+      <nav className="chips" aria-label={t("カテゴリ")}>
         <Link to="/" search={(prev: SearchParams) => clean({ ...parseSearch(prev), category: undefined })} className="chip" aria-current={!search.category ? "true" : undefined}>
-          すべて
+          {t("すべて")}
         </Link>
         {categories.data?.map((c) => (
           <Link key={c.id} to="/" search={(prev: SearchParams) => clean({ ...parseSearch(prev), category: c.id })} className="chip" aria-current={search.category === c.id ? "true" : undefined}>
-            {c.name}
+            {t(c.name)}
           </Link>
         ))}
       </nav>
@@ -106,17 +107,17 @@ function SearchView({ search }: { search: SearchParams }) {
 
       <h1>{heading}</h1>
       {q.isPending ? (
-        <div className="skel" aria-busy="true" aria-label="読み込み中" />
+        <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />
       ) : q.isError ? (
-        <p className="err">商品を読み込めませんでした。時間をおいて再度お試しください。</p>
+        <p className="err">{t("商品を読み込めませんでした。時間をおいて再度お試しください。")}</p>
       ) : items.length === 0 ? (
         <p className="muted">
-          {isFiltered(search) ? "条件に合う商品はありませんでした。言葉を短くするか、条件を外してみてください。" : "まだ出品がありません。"}
+          {isFiltered(search) ? t("条件に合う商品はありませんでした。言葉を短くするか、条件を外してみてください。") : t("まだ出品がありません。")}
           {isFiltered(search) && (
             <>
               {" "}
               <Link to="/" search={{}}>
-                条件をすべて外す
+                {t("条件をすべて外す")}
               </Link>
             </>
           )}
@@ -133,7 +134,7 @@ function SearchView({ search }: { search: SearchParams }) {
       {q.hasNextPage && (
         <div className="center">
           <button className="btn btn-sub" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
-            {q.isFetchingNextPage ? "読み込み中…" : "もっと見る"}
+            {q.isFetchingNextPage ? t("読み込み中…") : t("もっと見る")}
           </button>
         </div>
       )}
@@ -156,11 +157,11 @@ function SearchBox({ initial, onSearch, onAI }: { initial: string; onSearch: (q:
   useEffect(() => setText(initial), [initial]); // 戻る・進むで URL が変わったら入力欄も合わせる
 
   const askAI = async () => {
-    const t = text.trim();
-    if (!t || aiState === "running") return;
+    const q = text.trim();
+    if (!q || aiState === "running") return;
     setAiState("running");
     try {
-      const intent = await api.aiSearch(t);
+      const intent = await api.aiSearch(q);
       setAiState(intent.fallback ? "fallback" : "idle");
       onAI(fromIntent(intent));
     } catch {
@@ -180,21 +181,21 @@ function SearchBox({ initial, onSearch, onAI }: { initial: string; onSearch: (q:
     >
       <input
         type="search"
-        aria-label="商品を検索"
-        placeholder="商品名で検索、または「3000円以下のワイヤレスイヤホン」"
+        aria-label={t("商品を検索")}
+        placeholder={t("商品名で検索、または「3000円以下のワイヤレスイヤホン」")}
         value={text}
         maxLength={100}
         enterKeyHint="search"
         onChange={(e) => setText(e.target.value)}
       />
       <button className="btn" type="submit">
-        検索
+        {t("検索")}
       </button>
       <button className="btn btn-sub" type="button" onClick={() => void askAI()} disabled={!text.trim() || aiState === "running"}>
-        {aiState === "running" ? "読み取り中…" : "AI で探す"}
+        {aiState === "running" ? t("読み取り中…") : t("AI で探す")}
       </button>
-      {aiState === "fallback" && <span className="muted" role="status">AI を使えなかったので、文をそのまま検索しました。</span>}
-      {aiState === "error" && <span className="err-inline" role="status">AI で探せませんでした。「検索」をお試しください。</span>}
+      {aiState === "fallback" && <span className="muted" role="status">{t("AI を使えなかったので、文をそのまま検索しました。")}</span>}
+      {aiState === "error" && <span className="err-inline" role="status">{t("AI で探せませんでした。「検索」をお試しください。")}</span>}
     </form>
   );
 }
@@ -215,7 +216,7 @@ function Filters({ search, onChange }: { search: SearchParams; onChange: (p: Par
     <div className="filters">
       <label className="check">
         <input type="checkbox" checked={!!search.onSale} onChange={(e) => onChange({ onSale: e.target.checked || undefined })} />
-        販売中のみ
+        {t("販売中のみ")}
       </label>
       <form
         className="price-range"
@@ -224,12 +225,12 @@ function Filters({ search, onChange }: { search: SearchParams; onChange: (p: Par
           onChange({ min: toNum(min), max: toNum(max) });
         }}
       >
-        <input inputMode="numeric" aria-label="最低価格" placeholder="下限" value={min} onChange={(e) => setMin(e.target.value)} />
-        <span>〜</span>
-        <input inputMode="numeric" aria-label="最高価格" placeholder="上限" value={max} onChange={(e) => setMax(e.target.value)} />
-        <span>円</span>
+        <input inputMode="numeric" aria-label={t("最低価格")} placeholder={t("下限")} value={min} onChange={(e) => setMin(e.target.value)} />
+        <span>{t("〜")}</span>
+        <input inputMode="numeric" aria-label={t("最高価格")} placeholder={t("上限")} value={max} onChange={(e) => setMax(e.target.value)} />
+        <span>{t("円")}</span>
         <button className="btn btn-sub" type="submit">
-          適用
+          {t("適用")}
         </button>
       </form>
     </div>

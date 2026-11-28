@@ -2,20 +2,21 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Item, type NegotiationAdvice } from "../lib/api";
 import { formatPrice } from "../lib/format";
+import { t } from "../lib/i18n";
 
 /** 提案の見出し（何をすればよいかを一言で）。 */
 function headline(a: NegotiationAdvice): string {
   switch (a.action) {
     case "propose":
-      return `${formatPrice(a.price)} で頼んでみましょう`;
+      return t("{price} で頼んでみましょう", { price: formatPrice(a.price) });
     case "accept":
-      return `${formatPrice(a.price)} で受けるのがおすすめです`;
+      return t("{price} で受けるのがおすすめです", { price: formatPrice(a.price) });
     case "counter":
-      return `${formatPrice(a.price)} を返すのがおすすめです`;
+      return t("{price} を返すのがおすすめです", { price: formatPrice(a.price) });
     case "decline":
-      return "今回は断るのがおすすめです";
+      return t("今回は断るのがおすすめです");
     case "wait":
-      return "今はまだ動かなくて大丈夫です";
+      return t("今はまだ動かなくて大丈夫です");
   }
 }
 
@@ -50,16 +51,16 @@ export function Negotiation({ convId, item, isSeller, onDraft }: { convId: strin
   const m = a?.market;
 
   return (
-    <section className="nego" aria-label="値下げ交渉の相談">
+    <section className="nego" aria-label={t("値下げ交渉の相談")}>
       <button type="button" className="btn btn-ai" disabled={ask.isPending} onClick={() => ask.mutate()}>
-        {ask.isPending ? "相場と会話から考えています…" : a ? "もう一度相談する" : "AI に値下げ交渉を相談"}
+        {ask.isPending ? t("相場と会話から考えています…") : a ? t("もう一度相談する") : t("AI に値下げ交渉を相談")}
       </button>
       {!a && !ask.isPending && !ask.isError && (
-        <span className="muted"> ほかのサイトの相場と、ここまでの会話から{isSeller ? "返し方" : "頼み方"}を提案します</span>
+        <span className="muted"> {isSeller ? t("ほかのサイトの相場と、ここまでの会話から返し方を提案します") : t("ほかのサイトの相場と、ここまでの会話から頼み方を提案します")}</span>
       )}
       {ask.isError && (
         <p className="err-inline" role="alert">
-          {(ask.error instanceof ApiError && errorText[ask.error.status]) || "相談できませんでした。時間をおいて再度お試しください。"}
+          {(ask.error instanceof ApiError && errorText[ask.error.status] && t(errorText[ask.error.status]!)) || t("相談できませんでした。時間をおいて再度お試しください。")}
         </p>
       )}
       {a && (
@@ -68,28 +69,29 @@ export function Negotiation({ convId, item, isSeller, onDraft }: { convId: strin
           {a.reason && <p className="muted" style={{ margin: "4px 0" }}>{a.reason}</p>}
           {m && m.price > 0 && (
             <p className="muted" style={{ margin: "4px 0" }}>
-              ほかのサイトの中古の相場: {m.low > 0 ? `${formatPrice(m.low)}〜${formatPrice(m.high)}` : `およそ ${formatPrice(m.price)}`}
-              {a.offer > 0 && `・相手の希望 ${formatPrice(a.offer)}`}・出品価格 {formatPrice(item.price)}
+              {t("ほかのサイトの中古の相場")}:{" "}
+              {m.low > 0 ? `${formatPrice(m.low)}〜${formatPrice(m.high)}` : t("およそ {price}", { price: formatPrice(m.price) })}
+              {a.offer > 0 && `・${t("相手の希望 {price}", { price: formatPrice(a.offer) })}`}・{t("出品価格 {price}", { price: formatPrice(item.price) })}
             </p>
           )}
           {a.message && (
             <>
-              <p style={{ margin: "8px 0 4px", whiteSpace: "pre-wrap" }}>「{a.message}」</p>
+              <p style={{ margin: "8px 0 4px", whiteSpace: "pre-wrap" }}>“{a.message}”</p>
               <button type="button" className="btn btn-sub" onClick={() => onDraft(a.message)}>
-                この文を入力欄に入れる
+                {t("この文を入力欄に入れる")}
               </button>
             </>
           )}
           {isSeller && (a.action === "accept" || a.action === "counter") && a.price < item.price && (
             <p style={{ margin: "8px 0 0" }}>
               {changed !== null ? (
-                <span role="status">価格を {formatPrice(changed)} に変更しました。</span>
+                <span role="status">{t("価格を {price} に変更しました。", { price: formatPrice(changed) })}</span>
               ) : (
                 <button type="button" className="btn btn-sub" disabled={reprice.isPending} onClick={() => reprice.mutate(a.price)}>
-                  出品価格を {formatPrice(a.price)} に変更する
+                  {t("出品価格を {price} に変更する", { price: formatPrice(a.price) })}
                 </button>
               )}
-              {reprice.isError && <span className="err-inline"> 変更できませんでした。</span>}
+              {reprice.isError && <span className="err-inline"> {t("変更できませんでした。")}</span>}
             </p>
           )}
         </div>

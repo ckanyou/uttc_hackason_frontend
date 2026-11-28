@@ -10,6 +10,7 @@ import { formatPrice } from "../lib/format";
 import { AIError, aiErrorMessage, streamDescription, type MarketPrice, type StreamStats, type Suggestion } from "../lib/ai";
 import { conditionLabel } from "../lib/labels";
 import { record } from "../lib/perf";
+import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/sell")({ component: SellPage });
 
@@ -28,7 +29,7 @@ function SellPage() {
     // 未ログイン・未登録はログイン画面へ（終わったらここに戻る）
     return <Navigate to="/login" search={{ next: "/sell" }} replace />;
   }
-  if (auth.status === "loading" || !me.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  if (auth.status === "loading" || !me.data) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   return <SellFormView />;
 }
 
@@ -130,7 +131,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
         setAI({ running: false, prev: got ? prev : undefined });
         return;
       }
-      setAI({ running: false, error: aiErrorMessage[e instanceof AIError ? e.code : "failed"], prev: got ? prev : undefined });
+      setAI({ running: false, error: t(aiErrorMessage[e instanceof AIError ? e.code : "failed"]), prev: got ? prev : undefined });
     } finally {
       if (aiCtl.current === ctl) aiCtl.current = null;
     }
@@ -176,7 +177,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
     if (aiFilled.has(field)) {
       return (
         <span className="ai-badge">
-          AI の提案{field === "price" && sug.priceReason ? `（${sug.priceReason}）` : ""}。確かめてください
+          {t("AI の提案")}
+          {field === "price" && sug.priceReason ? `（${sug.priceReason}）` : ""}。{t("確かめてください")}
         </span>
       );
     }
@@ -185,9 +187,9 @@ export function SellFormView({ initial }: { initial?: Item }) {
     if (!value || value === mine) return null;
     const label =
       field === "categoryId"
-        ? (categories.data?.find((c) => c.id === value)?.name ?? "")
+        ? t(categories.data?.find((c) => c.id === value)?.name ?? "")
         : field === "condition"
-          ? conditionLabel[value]
+          ? t(conditionLabel[value] ?? "")
           : formatPrice(Number(value));
     const apply = () => {
       if (field === "categoryId") setCategoryId(value);
@@ -197,8 +199,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
     };
     return (
       <button type="button" className="linkish ai-apply" onClick={apply}>
-        AI の提案: {label}
-        {field === "price" && sug.priceReason ? `（${sug.priceReason}）` : ""}・適用
+        {t("AI の提案")}: {label}
+        {field === "price" && sug.priceReason ? `（${sug.priceReason}）` : ""}・{t("適用")}
       </button>
     );
   }
@@ -232,7 +234,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
         .then(({ url, thumb }) => patchSlot(key, { status: "done", url, thumb }))
         .catch((err: unknown) => {
           if (ctl.signal.aborted) return;
-          patchSlot(key, { status: "error", error: err instanceof Error && /[ぁ-ん]/.test(err.message) ? err.message : "アップロードに失敗しました" });
+          patchSlot(key, { status: "error", error: err instanceof Error && /[ぁ-ん]/.test(err.message) ? err.message : t("アップロードに失敗しました") });
         })
         .finally(() => controllers.current.delete(key));
     }
@@ -291,12 +293,12 @@ export function SellFormView({ initial }: { initial?: Item }) {
     } catch (err) {
       setServerError(
         err instanceof ApiError && err.status === 400
-          ? "入力内容を確認してください。"
+          ? t("入力内容を確認してください。")
           : err instanceof ApiError && err.status === 429
-            ? "短時間に出品しすぎです。少し待ってから再度お試しください。"
+            ? t("短時間に出品しすぎです。少し待ってから再度お試しください。")
             : err instanceof ApiError && err.status === 409
-              ? "この商品は購入されたため、変更できなくなりました。"
-              : "保存できませんでした。時間をおいて再度お試しください。",
+              ? t("この商品は購入されたため、変更できなくなりました。")
+              : t("保存できませんでした。時間をおいて再度お試しください。"),
       );
       setSubmitting(false);
     }
@@ -307,17 +309,19 @@ export function SellFormView({ initial }: { initial?: Item }) {
 
   return (
     <form className="form sell" onSubmit={(e) => void onSubmit(e)} noValidate>
-      <h1>{initial ? "商品を編集" : "出品する"}</h1>
+      <h1>{initial ? t("商品を編集") : t("出品する")}</h1>
 
       <fieldset>
-        <legend>商品の画像（{slots.length}/{LIMITS.maxImages}）</legend>
+        <legend>
+          {t("商品の画像")}（{slots.length}/{LIMITS.maxImages}）
+        </legend>
         <ul className="slots">
           {slots.map((s, i) => (
             <li key={s.key} className="slot">
-              <img src={s.preview} alt={`画像${i + 1}`} width={96} height={96} />
-              {s.status === "uploading" && <span className="slot-badge">送信中</span>}
+              <img src={s.preview} alt={t("画像{i}", { i: i + 1 })} width={96} height={96} />
+              {s.status === "uploading" && <span className="slot-badge">{t("送信中")}</span>}
               {s.status === "error" && <span className="slot-badge slot-err">{s.error}</span>}
-              <button type="button" className="slot-del" aria-label={`画像${i + 1}を削除`} onClick={() => removeSlot(s.key)}>
+              <button type="button" className="slot-del" aria-label={t("画像{i}を削除", { i: i + 1 })} onClick={() => removeSlot(s.key)}>
                 ×
               </button>
             </li>
@@ -325,31 +329,31 @@ export function SellFormView({ initial }: { initial?: Item }) {
           {slots.length < LIMITS.maxImages && (
             <li>
               <label className="slot slot-add">
-                ＋ 追加
+                {t("＋ 追加")}
                 <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple onChange={(e) => void onPick(e)} hidden />
               </label>
             </li>
           )}
         </ul>
-        <span className="muted">1枚目が一覧に表示されます。送る前に自動で縮小し、位置情報は取り除きます。</span>
+        <span className="muted">{t("1枚目が一覧に表示されます。送る前に自動で縮小し、位置情報は取り除きます。")}</span>
         {show("images")}
       </fieldset>
 
-      <label htmlFor="title">商品名</label>
+      <label htmlFor="title">{t("商品名")}</label>
       <input id="title" value={title} maxLength={LIMITS.maxTitle} onChange={(e) => setTitle(e.target.value)} />
       {show("title")}
 
       <label htmlFor="desc">
-        商品の説明 <span className="muted">（{charCount(description)}/{LIMITS.maxDesc}）</span>
+        {t("商品の説明")} <span className="muted">（{charCount(description)}/{LIMITS.maxDesc}）</span>
       </label>
       <div className="ai-row">
         {ai.running ? (
           <button type="button" className="btn btn-sub" onClick={() => aiCtl.current?.abort()}>
-            止める
+            {t("止める")}
           </button>
         ) : (
           <button type="button" className="btn btn-ai" onClick={() => void runAI()} disabled={!canAI}>
-            AI で説明文を作る
+            {t("AI で説明文を作る")}
           </button>
         )}
         {ai.prev !== undefined && !ai.running && (
@@ -361,15 +365,15 @@ export function SellFormView({ initial }: { initial?: Item }) {
               setAI({ running: false });
             }}
           >
-            元に戻す
+            {t("元に戻す")}
           </button>
         )}
         <span className="muted" role="status">
           {ai.running
-            ? "生成中…"
+            ? t("生成中…")
             : ai.stats
-              ? `最初の文字まで ${(ai.stats.firstMs / 1000).toFixed(1)}秒・全体 ${(ai.stats.totalMs / 1000).toFixed(1)}秒`
-              : "写真と商品名から、説明文・カテゴリ・状態・価格を提案します。説明欄のメモ（書き込みの有無など）も反映します"}
+              ? t("最初の文字まで {first}秒・全体 {total}秒", { first: (ai.stats.firstMs / 1000).toFixed(1), total: (ai.stats.totalMs / 1000).toFixed(1) })
+              : t("写真と商品名から、説明文・カテゴリ・状態・価格を提案します。説明欄のメモ（書き込みの有無など）も反映します")}
         </span>
       </div>
       {ai.error && <span className="err-inline">{ai.error}</span>}
@@ -383,11 +387,11 @@ export function SellFormView({ initial }: { initial?: Item }) {
         className={ai.running ? "ai-writing" : undefined}
       />
       {description.includes("【要確認】") && !ai.running && (
-        <span className="muted">「【要確認】」の行は、内容を確かめて書き換えるか消してください。</span>
+        <span className="muted">{t("「【要確認】」の行は、内容を確かめて書き換えるか消してください。")}</span>
       )}
       {show("description")}
 
-      <label htmlFor="cat">カテゴリ</label>
+      <label htmlFor="cat">{t("カテゴリ")}</label>
       <select
         id="cat"
         value={categoryId}
@@ -396,17 +400,17 @@ export function SellFormView({ initial }: { initial?: Item }) {
           mark("categoryId");
         }}
       >
-        <option value="">選んでください</option>
+        <option value="">{t("選んでください")}</option>
         {categories.data?.map((c) => (
           <option key={c.id} value={c.id}>
-            {c.name}
+            {t(c.name)}
           </option>
         ))}
       </select>
       {aiHint("categoryId")}
       {show("categoryId")}
 
-      <label htmlFor="cond">商品の状態</label>
+      <label htmlFor="cond">{t("商品の状態")}</label>
       <select
         id="cond"
         value={condition}
@@ -415,10 +419,10 @@ export function SellFormView({ initial }: { initial?: Item }) {
           mark("condition");
         }}
       >
-        <option value="">選んでください</option>
+        <option value="">{t("選んでください")}</option>
         {CONDITIONS.map((c) => (
           <option key={c.value} value={c.value}>
-            {c.label}
+            {t(c.label)}
           </option>
         ))}
       </select>
@@ -426,7 +430,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
       {show("condition")}
 
       <label htmlFor="price">
-        価格 <span className="muted">（300〜9,999,999円）</span>
+        {t("価格")} <span className="muted">{t("（300〜9,999,999円）")}</span>
       </label>
       <input
         id="price"
@@ -442,16 +446,18 @@ export function SellFormView({ initial }: { initial?: Item }) {
       {!errors.price && priceNum > 0 && <span className="muted">{formatPrice(priceNum)}</span>}
       {aiHint("price")}
       {show("price")}
-      {ai.running && !market && <span className="muted">ほかのサイトの相場を調べています…</span>}
+      {ai.running && !market && <span className="muted">{t("ほかのサイトの相場を調べています…")}</span>}
       {market && (
         <div className="market" role="status">
-          ほかのサイトの中古の相場{market.low > 0 && market.high > 0 ? `: ${formatPrice(market.low)}〜${formatPrice(market.high)}` : ""}
+          {t("ほかのサイトの中古の相場")}
+          {market.low > 0 && market.high > 0 ? `: ${formatPrice(market.low)}〜${formatPrice(market.high)}` : ""}
           {market.sources.length > 0 && (
             <span className="muted">
-              {" "}参考:{" "}
+              {" "}
+              {t("参考")}:{" "}
               {market.sources.map((s, i) => (
                 <span key={s.url}>
-                  {i > 0 && "・"}
+                  {i > 0 && t("・")}
                   <a href={s.url} target="_blank" rel="noopener noreferrer nofollow">
                     {s.title}
                   </a>
@@ -463,8 +469,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
       )}
 
       <fieldset className="ship">
-        <legend>配送について</legend>
-        <label htmlFor="payer">配送料の負担</label>
+        <legend>{t("配送について")}</legend>
+        <label htmlFor="payer">{t("配送料の負担")}</label>
         <select
           id="payer"
           value={shippingPayer}
@@ -476,36 +482,36 @@ export function SellFormView({ initial }: { initial?: Item }) {
         >
           {PAYERS.map((p) => (
             <option key={p.value} value={p.value}>
-              {p.label}
+              {t(p.label)}
             </option>
           ))}
         </select>
-        <label htmlFor="method">配送の方法</label>
+        <label htmlFor="method">{t("配送の方法")}</label>
         <select id="method" value={shippingMethod} onChange={(e) => setMethod(e.target.value as ShippingMethod)}>
           {METHODS.map((m) => (
             <option key={m.value} value={m.value} disabled={m.value === "anonymous" && shippingPayer === "buyer"}>
-              {m.label}
+              {t(m.label)}
             </option>
           ))}
         </select>
-        <span className="muted">{METHODS.find((m) => m.value === shippingMethod)?.note}</span>
+        <span className="muted">{t(METHODS.find((m) => m.value === shippingMethod)?.note ?? "")}</span>
         {show("shippingMethod")}
       </fieldset>
 
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
-        {checking ? "写真と内容を確認中…" : submitting ? "保存中…" : uploading ? "画像を送信中…" : initial ? "変更を保存" : "出品する"}
+        {checking ? t("写真と内容を確認中…") : submitting ? t("保存中…") : uploading ? t("画像を送信中…") : initial ? t("変更を保存") : t("出品する")}
       </button>
       {check && (
         <div className={`item-check item-check-${check.level}`} role="alert">
-          <strong>{check.level === "ng" ? "この商品は出品できない可能性があります" : "出品の前に確認してください"}</strong>
+          <strong>{check.level === "ng" ? t("この商品は出品できない可能性があります") : t("出品の前に確認してください")}</strong>
           <ul>
             {check.reasons.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
           <p className="muted">
-            {check.ai ? "AI と決まった語で確認しました。" : "決まった語で確認しました。"}
-            内容を直すか、問題がなければこのまま{initial ? "保存" : "出品"}できます。
+            {check.ai ? t("AI と決まった語で確認しました。") : t("決まった語で確認しました。")}
+            {initial ? t("内容を直すか、問題がなければこのまま保存できます。") : t("内容を直すか、問題がなければこのまま出品できます。")}
           </p>
           <button
             type="button"
@@ -517,7 +523,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
               void onSubmit(undefined, check.sig);
             }}
           >
-            このまま{initial ? "保存" : "出品"}する
+            {initial ? t("このまま保存する") : t("このまま出品する")}
           </button>
         </div>
       )}

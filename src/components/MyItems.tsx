@@ -5,6 +5,7 @@ import { formatPrice, safeImageUrl } from "../lib/format";
 import { statusLabel as txStatusLabel } from "../lib/transaction";
 import { isMyTurn } from "./MyTransactions";
 import type { TransactionSummary } from "../lib/api";
+import { t } from "../lib/i18n";
 
 /**
  * マイページの「出品履歴」。出品した商品を新しい順に並べ、売れたものは取引画面へ、出品中のものは編集へ進める。
@@ -13,18 +14,18 @@ import type { TransactionSummary } from "../lib/api";
 export function SellingHistory({ uid }: { uid: string }) {
   const items = useQuery(myItemsQuery(uid));
   const txs = useQuery(transactionsQuery(uid, "selling"));
-  if (items.isPending || txs.isPending) return <div className="skel" style={{ minHeight: 80 }} aria-busy="true" aria-label="読み込み中" />;
-  if (items.isError || txs.isError) return <p className="err">出品履歴を読み込めませんでした。</p>;
+  if (items.isPending || txs.isPending) return <div className="skel" style={{ minHeight: 80 }} aria-busy="true" aria-label={t("読み込み中")} />;
+  if (items.isError || txs.isError) return <p className="err">{t("出品履歴を読み込めませんでした。")}</p>;
   if (items.data.length === 0) {
     return (
       <p className="muted">
-        まだ出品していません。右上の「出品する」から始められます。
+        {t("まだ出品していません。右上の「出品する」から始められます。")}
       </p>
     );
   }
   // キャンセルされた取引は除く（商品は出品中に戻っている）。同じ商品に複数あれば新しいもの
   const byItem = new Map<string, TransactionSummary>();
-  for (const t of txs.data) if (t.status !== "canceled" && !byItem.has(t.itemId)) byItem.set(t.itemId, t);
+  for (const tx of txs.data) if (tx.status !== "canceled" && !byItem.has(tx.itemId)) byItem.set(tx.itemId, tx);
 
   return (
     <ul className="convs">
@@ -37,10 +38,10 @@ export function SellingHistory({ uid }: { uid: string }) {
             <span className="conv-body">
               <span className="conv-head">
                 <strong className="conv-item">{it.title}</strong>
-                {tx && isMyTurn(tx) && <span className="turn">あなたの番</span>}
+                {tx && isMyTurn(tx) && <span className="turn">{t("あなたの番")}</span>}
               </span>
               <span className="muted">
-                {formatPrice(it.price)}・{tx ? `${txStatusLabel[tx.status]}・${tx.otherNickname}` : "出品中"}
+                {formatPrice(it.price)}・{tx ? `${t(txStatusLabel[tx.status])}・${tx.otherNickname}` : t("出品中")}
               </span>
             </span>
           </>
@@ -57,7 +58,7 @@ export function SellingHistory({ uid }: { uid: string }) {
                   {body}
                 </Link>
                 <Link to="/items/$id/edit" params={{ id: it.id }} className="btn btn-sub">
-                  編集
+                  {t("編集")}
                 </Link>
               </>
             )}

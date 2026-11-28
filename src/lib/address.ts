@@ -1,5 +1,6 @@
 import type { ShippingAddress } from "./api";
 import { PREFECTURES } from "./labels";
+import { t } from "./i18n";
 
 export type AddressErrors = Partial<Record<keyof ShippingAddress, string>>;
 
@@ -18,10 +19,10 @@ export function normalizePostal(s: string): string {
 export function addressErrors(a: ShippingAddress): AddressErrors {
   const e: AddressErrors = {};
   const name = a.name.trim();
-  if (!name || name.length > 50) e.name = "お名前を50文字以内で入力してください";
-  if (normalizePostal(a.postalCode).length !== 7) e.postalCode = "郵便番号は7桁の数字で入力してください";
-  if (!PREFECTURES.includes(a.prefecture)) e.prefecture = "都道府県を選んでください";
+  if (!name || name.length > 50) e.name = t("お名前を50文字以内で入力してください");
+  if (normalizePostal(a.postalCode).length !== 7) e.postalCode = t("郵便番号は7桁の数字で入力してください");
+  if (!PREFECTURES.includes(a.prefecture)) e.prefecture = t("都道府県を選んでください");
   const addr = a.address.trim();
-  if (!addr || addr.length > 150) e.address = "市区町村・番地を150文字以内で入力してください";
+  if (!addr || addr.length > 150) e.address = t("市区町村・番地を150文字以内で入力してください");
   return e;
 }

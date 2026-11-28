@@ -1,7 +1,9 @@
-const yen = new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY" });
+import { numberFmt } from "./i18n";
+
+const YEN = { style: "currency", currency: "JPY" } as const;
 
 export function formatPrice(n: number): string {
-  return yen.format(n);
+  return numberFmt(YEN).format(n);
 }
 
 /** 画像 URL は https のものだけ使う（javascript: などを描画しない）。 */

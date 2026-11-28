@@ -1,6 +1,7 @@
 // 出品フォームの入力チェック。バックエンド（internal/domain/item.go）と同じ条件にして、
 // 送信する前に画面で気づけるようにする（最終的な判定はバックエンドが行う）。
 import type { Condition, NewItem, ShippingMethod, ShippingPayer } from "./api";
+import { t } from "./i18n";
 
 export const LIMITS = {
   minPrice: 300,
@@ -36,18 +37,18 @@ export function parsePrice(raw: string): number {
 export function validateSell(f: SellForm): SellErrors {
   const e: SellErrors = {};
   const title = f.title.trim();
-  if (charCount(title) === 0) e.title = "商品名を入力してください";
-  else if (charCount(title) > LIMITS.maxTitle) e.title = `商品名は${LIMITS.maxTitle}文字以内です`;
-  if (charCount(f.description.trim()) > LIMITS.maxDesc) e.description = `説明は${LIMITS.maxDesc}文字以内です`;
-  if (!f.categoryId) e.categoryId = "カテゴリを選んでください";
-  if (!f.condition) e.condition = "商品の状態を選んでください";
+  if (charCount(title) === 0) e.title = t("商品名を入力してください");
+  else if (charCount(title) > LIMITS.maxTitle) e.title = t("商品名は{n}文字以内です", { n: LIMITS.maxTitle });
+  if (charCount(f.description.trim()) > LIMITS.maxDesc) e.description = t("説明は{n}文字以内です", { n: LIMITS.maxDesc });
+  if (!f.categoryId) e.categoryId = t("カテゴリを選んでください");
+  if (!f.condition) e.condition = t("商品の状態を選んでください");
   const price = parsePrice(f.price);
   if (Number.isNaN(price) || price < LIMITS.minPrice || price > LIMITS.maxPrice) {
-    e.price = "300〜9,999,999円で入力してください";
+    e.price = t("300〜9,999,999円で入力してください");
   }
-  if (f.shippingMethod === "anonymous" && f.shippingPayer !== "seller") e.shippingMethod = "匿名配送は「送料込み」のときだけ選べます";
-  if (f.images.length === 0) e.images = "画像を1枚以上追加してください";
-  else if (f.images.length > LIMITS.maxImages) e.images = `画像は${LIMITS.maxImages}枚までです`;
+  if (f.shippingMethod === "anonymous" && f.shippingPayer !== "seller") e.shippingMethod = t("匿名配送は「送料込み」のときだけ選べます");
+  if (f.images.length === 0) e.images = t("画像を1枚以上追加してください");
+  else if (f.images.length > LIMITS.maxImages) e.images = t("画像は{n}枚までです", { n: LIMITS.maxImages });
   return e;
 }
 

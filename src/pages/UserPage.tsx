@@ -5,6 +5,7 @@ import { userItemsQuery, userQuery, userReviewsQuery } from "../lib/queries";
 import { ItemCard } from "../components/ItemCard";
 import { Avatar } from "../components/Avatar";
 import { useMe } from "../lib/useAuth";
+import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/users/$id")({ component: UserPage });
 
@@ -17,9 +18,9 @@ function UserPage() {
 
   if (p.isError) {
     const nf = p.error instanceof ApiError && p.error.status === 404;
-    return <p className="err">{nf ? "ユーザーが見つかりません。" : "読み込めませんでした。"}</p>;
+    return <p className="err">{nf ? t("ユーザーが見つかりません。") : t("読み込めませんでした。")}</p>;
   }
-  if (!p.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  if (!p.data) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   const u = p.data;
 
   return (
@@ -29,19 +30,19 @@ function UserPage() {
         <div>
           <h1>{u.nickname}</h1>
           <p className="muted">
-            取引コメント {u.comments}件・取引完了 {u.sold}件・出品中 {u.onSale}件
+            {t("取引コメント {comments}件・取引完了 {sold}件・出品中 {onSale}件", { comments: u.comments, sold: u.sold, onSale: u.onSale })}
           </p>
           {me.data?.id === u.id && (
             <Link to="/login" className="muted">
-              プロフィールを編集する
+              {t("プロフィールを編集する")}
             </Link>
           )}
         </div>
       </section>
       {u.bio && <p className="bio">{u.bio}</p>}
 
-      <h2>出品</h2>
-      {items.data?.length === 0 && <p className="muted">出品はまだありません。</p>}
+      <h2>{t("出品")}</h2>
+      {items.data?.length === 0 && <p className="muted">{t("出品はまだありません。")}</p>}
       {items.data && items.data.length > 0 && (
         <ul className="grid">
           {items.data.map((it) => (
@@ -52,14 +53,15 @@ function UserPage() {
         </ul>
       )}
 
-      <h2>取引コメント</h2>
-      {reviews.data?.length === 0 && <p className="muted">まだ取引コメントはありません。</p>}
+      <h2>{t("取引コメント")}</h2>
+      {reviews.data?.length === 0 && <p className="muted">{t("まだ取引コメントはありません。")}</p>}
       {reviews.data && reviews.data.length > 0 && (
         <ul className="comment-list">
           {reviews.data.map((r) => (
             <li key={r.id}>
               <span className="muted">
-                <Link to="/users/$id" params={{ id: r.reviewerId }}>{r.reviewerNickname}</Link> さん（{r.as === "seller" ? "出品者" : "購入者"}として）・「{r.itemTitle}」
+                <Link to="/users/$id" params={{ id: r.reviewerId }}>{r.reviewerNickname}</Link>{" "}
+                {r.as === "seller" ? t("さん（出品者として）") : t("さん（購入者として）")}・「{r.itemTitle}」
               </span>
               {r.comment && <p>{r.comment}</p>}
             </li>
