@@ -5,7 +5,7 @@ import { api, ApiError, type PaymentMethod, type ShippingAddress, type Transacti
 import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
-import { daysLabel, methodLabel, payerLabel, PAYMENTS, PREFECTURES } from "../lib/labels";
+import { methodLabel, payerLabel, PAYMENTS, PREFECTURES } from "../lib/labels";
 import { addressErrors, type AddressErrors } from "../lib/address";
 
 export const Route = createLazyRoute("/items/$id/purchase")({ component: PurchasePage });
@@ -103,11 +103,6 @@ function PurchasePage() {
       <dl className="tx-terms">
         <dt>配送の方法</dt>
         <dd>{methodLabel[it.shippingMethod ?? "undecided"]}</dd>
-        <dt>発送までの日数</dt>
-        <dd>
-          {daysLabel[it.shipDays ?? "2-3"]}
-          {it.shipFrom && `（${it.shipFrom}から）`}
-        </dd>
         {it.shippingPayer === "buyer" && (
           <>
             <dt>送料</dt>

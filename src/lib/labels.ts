@@ -1,4 +1,4 @@
-import type { Condition, PaymentMethod, ShipDays, ShippingMethod, ShippingPayer } from "./api";
+import type { Condition, PaymentMethod, ShippingMethod, ShippingPayer } from "./api";
 
 export const CONDITIONS: { value: Condition; label: string }[] = [
   { value: "new", label: "新品・未使用" },
@@ -37,16 +37,9 @@ export const METHODS: { value: ShippingMethod; label: string; note: string }[] =
   { value: "undecided", label: "未定", note: "購入後にメッセージで相談します" },
 ];
 
-export const DAYS: { value: ShipDays; label: string }[] = [
-  { value: "1-2", label: "1〜2日で発送" },
-  { value: "2-3", label: "2〜3日で発送" },
-  { value: "4-7", label: "4〜7日で発送" },
-];
-
 const toMap = (xs: { value: string; label: string }[]): Record<string, string> => Object.fromEntries(xs.map((x) => [x.value, x.label]));
 export const payerLabel = toMap(PAYERS);
 export const methodLabel = toMap(METHODS);
-export const daysLabel = toMap(DAYS);
 
 // prettier-ignore
 export const PREFECTURES = [
