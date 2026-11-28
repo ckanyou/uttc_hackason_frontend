@@ -7,6 +7,7 @@ import { meQuery } from "../lib/queries";
 import { safeNext, useMe } from "../lib/useAuth";
 import { MyTransactions } from "../components/MyTransactions";
 import { MyItems } from "../components/MyItems";
+import { MyLikes } from "../components/MyLikes";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
 const routeApi = getRouteApi("/login");
@@ -48,10 +49,12 @@ function LoginPage() {
       </p>
       <MyItems uid={auth.uid} />
       <MyTransactions uid={auth.uid} />
+      <MyLikes uid={auth.uid} />
       <button className="btn btn-sub" onClick={() =>
           void logout().then(() => {
             qc.removeQueries({ queryKey: ["me"] }); // 共用 PC で次の人に情報を残さない
             qc.removeQueries({ queryKey: ["badges"] });
+            for (const k of ["notifications", "like", "likedItems"]) qc.removeQueries({ queryKey: [k] });
             return navigate({ to: "/" });
           })
         }>
