@@ -417,7 +417,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
         {submitting ? "保存中…" : uploading ? "画像を送信中…" : initial ? "変更を保存" : "出品する"}
       </button>
       {check && (
-        <div className={`check check-${check.level}`} role="alert">
+        <div className={`item-check item-check-${check.level}`} role="alert">
           <strong>{check.level === "ng" ? "この商品は出品できない可能性があります" : "出品の前に確認してください"}</strong>
           <ul>
             {check.reasons.map((r) => (

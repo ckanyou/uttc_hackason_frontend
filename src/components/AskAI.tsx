@@ -97,7 +97,7 @@ export function AskAI({ itemId, onAskSeller }: { itemId: string; onAskSeller?: (
               )}
               {!q.running && !q.error && q.ms !== undefined && (
                 <span className="muted qa-meta">
-                  {q.cached ? `以前の同じ質問の答え（${(q.ms / 1000).toFixed(1)}秒）` : `${(q.ms / 1000).toFixed(1)}秒で回答`}・AI の回答は誤りを含むことがあります
+                  <span className="ai-badge">AI</span>・{q.cached ? `以前の同じ質問の答え（${(q.ms / 1000).toFixed(1)}秒）` : `${(q.ms / 1000).toFixed(1)}秒で回答`}・AI の回答は誤りを含むことがあります
                 </span>
               )}
               {!q.running && unknown && onAskSeller && (

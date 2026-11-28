@@ -50,7 +50,7 @@ export function ProfileForm({ uid, me }: { uid: string; me: User }) {
             <button className="linkish" style={{ color: "var(--c-main)", fontSize: 14 }} onClick={() => setOpen(true)}>
               プロフィールを編集
             </button>{" "}
-            <Link to="/users/$id" params={{ id: me.id }} className="muted">
+            <Link to="/users/$id" params={{ id: me.id }} className="muted" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
               公開ページを見る
             </Link>
           </p>
