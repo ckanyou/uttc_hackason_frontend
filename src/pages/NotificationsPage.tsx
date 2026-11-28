@@ -12,6 +12,7 @@ const text: Record<Notification["type"], (n: Notification) => string> = {
   comment: (n) => `${n.actorNickname ?? "誰か"} さんが「${n.itemTitle ?? "商品"}」にコメントしました`,
   purchase: (n) => `「${n.itemTitle ?? "商品"}」が ${n.actorNickname ?? "誰か"} さんに購入されました。受け渡しの準備をしてください`,
   review: (n) => `${n.actorNickname ?? "取引相手"} さんが「${n.itemTitle ?? "取引"}」の評価をしました`,
+  cancel: (n) => `${n.actorNickname ?? "取引相手"} さんが「${n.itemTitle ?? "商品"}」の取引をキャンセルしました`,
 };
 
 function NotificationsPage() {
