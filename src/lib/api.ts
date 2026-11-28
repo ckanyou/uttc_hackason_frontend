@@ -274,6 +274,8 @@ let tokenProvider: () => Promise<string | null> = async () => null;
 export function setTokenProvider(fn: () => Promise<string | null>) {
   tokenProvider = fn;
 }
+/** いまの ID トークン（WebSocket の最初の1通で送る）。ログインしていなければ null */
+export const idToken = () => tokenProvider();
 
 async function headersFor(hasBody: boolean, auth = true, write = false): Promise<Record<string, string>> {
   const headers: Record<string, string> = {};
