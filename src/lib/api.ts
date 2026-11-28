@@ -1,4 +1,5 @@
 // バックエンド API の薄いクライアント。型はバックエンドの JSON に合わせている。
+import { currentLang } from "./i18n";
 
 export type ItemStatus = "draft" | "on_sale" | "trading" | "sold" | "hidden";
 
@@ -283,6 +284,8 @@ async function headersFor(hasBody: boolean, auth = true, write = false): Promise
   if (token) headers.Authorization = `Bearer ${token}`;
   if (appCheck) headers["X-Firebase-AppCheck"] = appCheck;
   if (hasBody) headers["Content-Type"] = "application/json";
+  // 画面が英語なら、AI の答えも英語で返してもらう（書き込みだけ。読み取りのキャッシュは言語で分けない）
+  if (write && currentLang() === "en") headers["Accept-Language"] = "en";
   return headers;
 }
 
