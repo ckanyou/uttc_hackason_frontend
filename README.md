@@ -73,11 +73,12 @@ APP_URL=https://uttc-hackason-frontend.vercel.app node e2e/compare.mjs
 - ログインは Google（パスワードをこのサイトで扱わない）。ログイン後の戻り先はサイト内のパスだけ許す（オープンリダイレクト対策）
 - 画像は送る前にブラウザ内で描き直すので、写真の位置情報（EXIF）は Storage に残らない
 - Firebase の SDK は必要な部品（`@firebase/app`・`auth`・`storage`）だけを入れる。まとめ版の `firebase` は使わない Firestore 経由で脆弱性のある gRPC を引き込むため
+- Firebase App Check（任意）: `VITE_APPCHECK_SITE_KEY` を入れると、書き込みと AI のリクエストに `X-Firebase-AppCheck` を付ける。GET には付けず、reCAPTCHA は初回表示では読まない（最初の書き込み・AI のとき、またはログイン後の空き時間に読む）。取れなければ3秒で諦めて送る。手順はバックエンドの README「App Check の入れ方」
 - CI で `npm audit`（High 以上で失敗）、gitleaks（CodeQL は非公開リポジトリでは有料機能のため外している）
 
 ## デプロイ（Vercel）
 
 1. Vercel で GitHub の `uttc_hackason_frontend` をインポート（Framework: Vite。設定はそのままで可）
-2. Environment Variables に `VITE_API_BASE_URL`（Cloud Run の URL）を登録
+2. Environment Variables に `VITE_API_BASE_URL`（Cloud Run の URL）を登録（App Check を使うなら `VITE_APPCHECK_SITE_KEY` も）
 3. 以後は PR ごとにプレビュー URL、`main` へのマージで本番に自動デプロイ
 4. バックエンドの `ALLOWED_ORIGINS` に本番 URL とプレビュー URL のパターンを登録する
