@@ -24,6 +24,12 @@ export function Header() {
             <Count n={badges.data?.unreadMessages} label="件の未読" />
           </Link>
         )}
+        {signedIn && (
+          <Link to="/notifications">
+            お知らせ
+            <Count n={badges.data?.notifications} label="件の未読のお知らせ" />
+          </Link>
+        )}
         <Link to="/login">
           {signedIn ? "マイページ" : "ログイン"}
           <Count n={badges.data?.myTurn} label="件の取引があなたの番" />

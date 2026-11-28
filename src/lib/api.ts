@@ -126,6 +126,40 @@ export interface TransactionSummary {
   updatedAt: string;
 }
 
+export interface LikeState {
+  liked: boolean;
+  likeCount: number;
+}
+
+export interface Comment {
+  id: string;
+  itemId: string;
+  userId: string;
+  nickname: string;
+  body: string;
+  createdAt: string;
+}
+
+export type NotificationType = "like" | "comment" | "purchase" | "review";
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  itemId?: string;
+  itemTitle?: string;
+  actorId?: string;
+  actorNickname?: string;
+  transactionId?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface Badges {
+  unreadMessages: number;
+  myTurn: number;
+  notifications: number;
+}
+
 export interface ItemsPage {
   items: ItemSummary[];
   nextCursor?: string;
@@ -240,7 +274,7 @@ export const api = {
   },
   register: (body: { nickname: string }) =>
     request<User>("/api/v1/users/me", { method: "POST", body }),
-  badges: (signal?: AbortSignal) => request<{ unreadMessages: number; myTurn: number }>("/api/v1/users/me/badges", { signal }),
+  badges: (signal?: AbortSignal) => request<Badges>("/api/v1/users/me/badges", { signal }),
   user: (id: string, signal?: AbortSignal) =>
     request<User>(`/api/v1/users/${encodeURIComponent(id)}`, { signal, auth: false }),
   startConversation: (itemId: string) => request<Conversation>("/api/v1/conversations", { method: "POST", body: { itemId } }),
@@ -268,6 +302,19 @@ export const api = {
     request<Transaction>(`/api/v1/transactions/${encodeURIComponent(id)}/${action}`, { method: "POST", body: review }),
   transactionConversation: (id: string) =>
     request<Conversation>(`/api/v1/transactions/${encodeURIComponent(id)}/conversation`, { method: "POST" }),
+  likeState: (id: string, signal?: AbortSignal) =>
+    request<LikeState>(`/api/v1/items/${encodeURIComponent(id)}/like`, { signal }),
+  setLike: (id: string, on: boolean) =>
+    request<LikeState>(`/api/v1/items/${encodeURIComponent(id)}/like`, { method: on ? "PUT" : "DELETE" }),
+  likedItems: (signal?: AbortSignal) => request<ItemsPage>("/api/v1/users/me/likes", { signal }).then((r) => r.items),
+  comments: (id: string, signal?: AbortSignal) =>
+    request<{ comments: Comment[] }>(`/api/v1/items/${encodeURIComponent(id)}/comments`, { signal, auth: false }).then((r) => r.comments),
+  addComment: (id: string, body: string) =>
+    request<Comment>(`/api/v1/items/${encodeURIComponent(id)}/comments`, { method: "POST", body: { body } }),
+  deleteComment: (id: string) => request<void>(`/api/v1/comments/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  notifications: (signal?: AbortSignal) =>
+    request<{ notifications: Notification[] }>("/api/v1/notifications", { signal }).then((r) => r.notifications),
+  readNotifications: () => request<void>("/api/v1/notifications/read", { method: "POST" }),
   purchase: (id: string) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
 };

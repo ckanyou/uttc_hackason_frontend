@@ -112,3 +112,32 @@ export const badgesQuery = (uid: string) =>
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
+
+/** いいねの状態は本人ごと。いいね数は押した直後に返る値で上書きする。 */
+export const likeQuery = (uid: string, id: string) =>
+  queryOptions({
+    queryKey: ["like", uid, id],
+    queryFn: ({ signal }) => api.likeState(id, signal),
+    staleTime: 60_000,
+  });
+
+export const likedItemsQuery = (uid: string) =>
+  queryOptions({
+    queryKey: ["likedItems", uid],
+    queryFn: ({ signal }) => api.likedItems(signal),
+    staleTime: 0,
+  });
+
+export const commentsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["comments", id],
+    queryFn: ({ signal }) => api.comments(id, signal),
+    staleTime: 10_000,
+  });
+
+export const notificationsQuery = (uid: string) =>
+  queryOptions({
+    queryKey: ["notifications", uid],
+    queryFn: ({ signal }) => api.notifications(signal),
+    staleTime: 0,
+  });

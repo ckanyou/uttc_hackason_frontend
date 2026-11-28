@@ -5,6 +5,8 @@ import { api, ApiError } from "../lib/api";
 import { useMe } from "../lib/useAuth";
 import { conditionLabel } from "../lib/labels";
 import { AskAI } from "../components/AskAI";
+import { LikeButton } from "../components/LikeButton";
+import { Comments } from "../components/Comments";
 import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
 import { formatPrice, safeImageUrl } from "../lib/format";
 
@@ -57,7 +59,7 @@ function ItemPage() {
       <div>
         <h1>{it.title}</h1>
         <p className="price" style={{ fontSize: 24 }}>
-          {formatPrice(it.price)}
+          {formatPrice(it.price)} <LikeButton itemId={id} uid={auth.status === "in" && me.data ? auth.uid : ""} count={it.likeCount} />
         </p>
         {/* 詳細が届くまでは一覧の情報だけで描画し、届いたら説明などが追加される */}
         {it.condition && <p className="muted">商品の状態: {conditionLabel[it.condition] ?? it.condition}</p>}
@@ -95,7 +97,7 @@ function ItemPage() {
           </p>
         )}
       </div>
-          {mine && onSale && <SellerControls id={id} />}
+      {mine && onSale && <SellerControls id={id} />}
       {it.description !== undefined && it.sellerId && (
         <div className="detail-full">
           {auth.status === "out" ? (
@@ -105,6 +107,7 @@ function ItemPage() {
           ) : (
             <AskAI itemId={id} onAskSeller={me.data && it.sellerId !== me.data.id ? () => ask.mutate() : undefined} />
           )}
+          <Comments itemId={id} meId={me.data?.id} sellerId={it.sellerId} canPost={onSale} />
         </div>
       )}
     </article>
