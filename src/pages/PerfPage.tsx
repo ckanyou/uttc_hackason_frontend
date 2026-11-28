@@ -3,6 +3,7 @@ import { createLazyRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { perfSummary, type PerfStat } from "../lib/api";
 import { flush, localSamples, percentile, type MetricName } from "../lib/perf";
+import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/perf")({ component: PerfPage });
 
@@ -31,9 +32,9 @@ function PerfPage() {
 
   return (
     <div className="perf">
-      <h1>速さの計測</h1>
+      <h1>{t("速さの計測")}</h1>
       <p>
-        このアプリの強みは<strong>速さ</strong>です。下の表は、実際に使った人のブラウザで測った値です（左はいま使っている端末、右は全員の直近
+        このアプリの強みは<strong>{t("速さ")}</strong>です。下の表は、実際に使った人のブラウザで測った値です（左はいま使っている端末、右は全員の直近
         {all.data?.windowDays ?? 7}日）。
       </p>
       <Transfer />
@@ -41,10 +42,10 @@ function PerfPage() {
       <table className="perf-table">
         <thead>
           <tr>
-            <th>指標</th>
-            <th>この端末（中央値）</th>
-            <th>全員（中央値 / p95）</th>
-            <th>目標</th>
+            <th>{t("指標")}</th>
+            <th>{t("この端末（中央値）")}</th>
+            <th>{t("全員（中央値 / p95）")}</th>
+            <th>{t("目標")}</th>
           </tr>
         </thead>
         <tbody>
@@ -56,8 +57,8 @@ function PerfPage() {
             return (
               <tr key={m.name}>
                 <th scope="row">
-                  {m.label}
-                  <span className="perf-note">{m.note}</span>
+                  {t(m.label)}
+                  <span className="perf-note">{t(m.note)}</span>
                   {v !== undefined && <Bar value={v} target={m.target} />}
                 </th>
                 <td>{me !== undefined ? `${fmt(me)}（${vs.length}回）` : "—"}</td>
@@ -70,13 +71,13 @@ function PerfPage() {
       </table>
       <p>
         <button className="btn btn-sub" onClick={() => tick((n) => n + 1)}>
-          この端末の値を更新
+          {t("この端末の値を更新")}
         </button>{" "}
-        <span className="muted">ほかの画面を何度か行き来してから押すと、画面遷移の回数が増えます。</span>
+        <span className="muted">{t("ほかの画面を何度か行き来してから押すと、画面遷移の回数が増えます。")}</span>
       </p>
       <p className="muted perf-method">
-        測り方: 画面遷移はリンクを押してから次の画面の描画が終わるまで。初回表示の3つはブラウザの Performance API。API は応答の
-        Server-Timing。全員の値は名前・ミリ秒・画面の種類だけを送って集計しており、URL・商品・利用者は送っていません。
+        {t("測り方: 画面遷移はリンクを押してから次の画面の描画が終わるまで。初回表示の3つはブラウザの Performance API。API は応答の")}
+        {t("Server-Timing。全員の値は名前・ミリ秒・画面の種類だけを送って集計しており、URL・商品・利用者は送っていません。")}
       </p>
     </div>
   );
@@ -106,7 +107,7 @@ function Transfer() {
   return (
     <p className="perf-transfer">
       このページを開くのに転送した量: <strong>HTML {kb(html)}</strong>・JS {kb(jsBytes)}（{js.length}ファイル）
-      <span className="muted">（2回目以降はキャッシュから読むので、ほぼ 0）</span>
+      <span className="muted">{t("（2回目以降はキャッシュから読むので、ほぼ 0）")}</span>
     </p>
   );
 }

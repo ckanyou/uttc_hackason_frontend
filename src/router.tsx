@@ -4,6 +4,7 @@ import { recordNavigation } from "./lib/perf";
 import { parseSearch, type SearchParams } from "./lib/search";
 import { getMyIdHint } from "./lib/myid";
 import { Header } from "./components/Header";
+import { t } from "./lib/i18n";
 
 /** マイページのタブ（購入履歴 / 出品履歴 / いいねした商品）。 */
 export type MyTab = "selling" | "likes";
@@ -19,8 +20,8 @@ const rootRoute = createRootRoute({
   ),
   notFoundComponent: () => (
     <div>
-      <h1>ページが見つかりません</h1>
-      <Link to="/">トップへ戻る</Link>
+      <h1>{t("ページが見つかりません")}</h1>
+      <Link to="/">{t("トップへ戻る")}</Link>
     </div>
   ),
 });

@@ -1,5 +1,6 @@
 // 取引の進み方（バックエンドの internal/domain/transaction.go の遷移表と同じ）。
 import type { Role, TxStatus } from "./api";
+import { t } from "./i18n";
 
 export const STEPS: { status: TxStatus; label: string }[] = [
   { status: "paid", label: "購入" },
@@ -40,17 +41,17 @@ export function guidance(status: TxStatus, role: Role): string {
   switch (status) {
     case "paid":
       return mine
-        ? "購入されました。配送先に商品を発送し、終わったら「発送しました」を押してください。"
-        : "購入しました。出品者の発送を待っています。発送されるとお知らせが届きます。";
+        ? t("購入されました。配送先に商品を発送し、終わったら「発送しました」を押してください。")
+        : t("購入しました。出品者の発送を待っています。発送されるとお知らせが届きます。");
     case "handed_over":
       return mine
-        ? "商品が発送されました。届いて中身を確かめたら「受け取りました」を押してください。取引が完了します。"
-        : "発送しました。購入者の受け取りを待っています。";
+        ? t("商品が発送されました。届いて中身を確かめたら「受け取りました」を押してください。取引が完了します。")
+        : t("発送しました。購入者の受け取りを待っています。");
     case "buyer_reviewed":
-      return mine ? "購入者が受け取りました。「取引を完了する」を押してください。" : "出品者の完了を待っています。";
+      return mine ? t("購入者が受け取りました。「取引を完了する」を押してください。") : t("出品者の完了を待っています。");
     case "completed":
-      return "取引が完了しました。ありがとうございました。よければ相手にコメントを書きましょう。";
+      return t("取引が完了しました。ありがとうございました。よければ相手にコメントを書きましょう。");
     case "canceled":
-      return "この取引はキャンセルされました。";
+      return t("この取引はキャンセルされました。");
   }
 }

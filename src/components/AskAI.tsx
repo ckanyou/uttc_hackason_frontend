@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { record } from "../lib/perf";
 import { AIError, aiErrorMessage, splitAnswer, streamAnswer, UNKNOWN_MARK } from "../lib/ai";
+import { t } from "../lib/i18n";
 
 const QUICK = ["書き込みや傷はありますか？", "付属品は何がありますか？", "使用期間はどのくらいですか？"];
 const MAX_KEPT = 3; // 画面に残す質問と答えの数（行き来しても増え続けない）
@@ -53,12 +54,12 @@ export function AskAI({ itemId, onAskSeller }: { itemId: string; onAskSeller?: (
 
   return (
     <section className="ask" aria-labelledby="ask-h">
-      <h2 id="ask-h">AI に質問する</h2>
-      <p className="muted">商品の説明と写真から、すぐに答えます。分からないことは出品者への質問をご案内します。</p>
+      <h2 id="ask-h">{t("AI に質問する")}</h2>
+      <p className="muted">{t("商品の説明と写真から、すぐに答えます。分からないことは出品者への質問をご案内します。")}</p>
       <div className="chips">
         {QUICK.map((q) => (
-          <button key={q} type="button" className="chip" onClick={() => void ask(q)} disabled={running}>
-            {q}
+          <button key={q} type="button" className="chip" onClick={() => void ask(t(q))} disabled={running}>
+            {t(q)}
           </button>
         ))}
       </div>
@@ -70,14 +71,14 @@ export function AskAI({ itemId, onAskSeller }: { itemId: string; onAskSeller?: (
         }}
       >
         <input
-          aria-label="商品への質問"
-          placeholder="例: 第何版ですか？"
+          aria-label={t("商品への質問")}
+          placeholder={t("例: 第何版ですか？")}
           value={text}
           maxLength={200}
           onChange={(e) => setText(e.target.value)}
         />
         <button className="btn" type="submit" disabled={running || !text.trim()}>
-          質問
+          {t("質問")}
         </button>
       </form>
       <ul className="qa-list" aria-live="polite">
@@ -92,17 +93,21 @@ export function AskAI({ itemId, onAskSeller }: { itemId: string; onAskSeller?: (
                 <p className="err-inline">{q.error}</p>
               ) : (
                 <p className={`qa-a${q.running ? " ai-writing" : ""}`}>
-                  {partialMark || !shown ? (q.running ? "考えています…" : "") : shown}
+                  {partialMark || !shown ? (q.running ? t("考えています…") : "") : shown}
                 </p>
               )}
               {!q.running && !q.error && q.ms !== undefined && (
                 <span className="muted qa-meta">
-                  <span className="ai-badge">AI</span>・{q.cached ? `以前の同じ質問の答え（${(q.ms / 1000).toFixed(1)}秒）` : `${(q.ms / 1000).toFixed(1)}秒で回答`}・AI の回答は誤りを含むことがあります
+                  <span className="ai-badge">AI</span>・
+                  {q.cached
+                    ? t("以前の同じ質問の答え（{s}秒）", { s: (q.ms / 1000).toFixed(1) })
+                    : t("{s}秒で回答", { s: (q.ms / 1000).toFixed(1) })}
+                  ・{t("AI の回答は誤りを含むことがあります")}
                 </span>
               )}
               {!q.running && unknown && onAskSeller && (
                 <button type="button" className="btn btn-sub" onClick={onAskSeller}>
-                  出品者に質問する
+                  {t("出品者に質問する")}
                 </button>
               )}
             </li>
@@ -114,8 +119,8 @@ export function AskAI({ itemId, onAskSeller }: { itemId: string; onAskSeller?: (
 }
 
 function qaError(code: AIError["code"]): string {
-  if (code === "blocked") return "この質問には答えられませんでした。言い方を変えてみてください。";
-  if (code === "failed") return "答えを作れませんでした。時間をおいて再度お試しください。";
-  if (code === "invalid") return "質問は200文字までです。";
-  return aiErrorMessage[code];
+  if (code === "blocked") return t("この質問には答えられませんでした。言い方を変えてみてください。");
+  if (code === "failed") return t("答えを作れませんでした。時間をおいて再度お試しください。");
+  if (code === "invalid") return t("質問は200文字までです。");
+  return t(aiErrorMessage[code]);
 }

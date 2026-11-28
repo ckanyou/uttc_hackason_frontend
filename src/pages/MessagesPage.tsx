@@ -3,10 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { conversationsQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { safeImageUrl } from "../lib/format";
+import { dateFmt, t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/messages")({ component: MessagesPage });
 
-const timeFmt = new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const timeFmt = () => dateFmt({ month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function MessagesPage() {
   const { auth, me } = useMe();
@@ -14,14 +15,14 @@ function MessagesPage() {
   const q = useQuery({ ...conversationsQuery(uid), enabled: !!me.data });
 
   if (auth.status === "out" || me.data === null) return <Navigate to="/login" search={{ next: "/messages" }} replace />;
-  if (q.isPending) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
-  if (q.isError) return <p className="err">メッセージを読み込めませんでした。</p>;
+  if (q.isPending) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
+  if (q.isError) return <p className="err">{t("メッセージを読み込めませんでした。")}</p>;
 
   return (
     <>
-      <h1>メッセージ</h1>
+      <h1>{t("メッセージ")}</h1>
       {q.data.length === 0 ? (
-        <p className="muted">まだメッセージはありません。商品の詳細画面の「出品者に質問する」から始められます。</p>
+        <p className="muted">{t("まだメッセージはありません。商品の詳細画面の「出品者に質問する」から始められます。")}</p>
       ) : (
         <ul className="convs">
           {q.data.map((c) => {
@@ -33,13 +34,13 @@ function MessagesPage() {
                   <span className="conv-body">
                     <span className="conv-head">
                       <strong>{c.otherNickname}</strong>
-                      <span className="muted">{c.role === "seller" ? "購入希望" : "出品者"}</span>
-                      <time className="muted" dateTime={c.lastMessageAt}>{timeFmt.format(new Date(c.lastMessageAt))}</time>
+                      <span className="muted">{c.role === "seller" ? t("購入希望") : t("出品者")}</span>
+                      <time className="muted" dateTime={c.lastMessageAt}>{timeFmt().format(new Date(c.lastMessageAt))}</time>
                     </span>
                     <span className="conv-item muted">{c.itemTitle}</span>
-                    <span className="conv-last">{c.lastMessage || "（まだメッセージはありません）"}</span>
+                    <span className="conv-last">{c.lastMessage || t("（まだメッセージはありません）")}</span>
                   </span>
-                  {c.unread && <span className="badge" aria-label="未読">●</span>}
+                  {c.unread && <span className="badge" aria-label={t("未読")}>●</span>}
                 </Link>
               </li>
             );

@@ -10,6 +10,7 @@ import { Comments } from "../components/Comments";
 import { itemPlaceholder, itemQuery, queryClient, userQuery } from "../lib/queries";
 import { Avatar } from "../components/Avatar";
 import { formatPrice, safeImageUrl } from "../lib/format";
+import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/items/$id")({ component: ItemPage });
 
@@ -22,14 +23,14 @@ function ItemPage() {
   const ask = useMutation({
     mutationFn: () => api.startConversation(id),
     onSuccess: (c) => navigate({ to: "/messages/$id", params: { id: c.id } }),
-    onError: () => setMessage("メッセージを始められませんでした。"),
+    onError: () => setMessage(t("メッセージを始められませんでした。")),
   });
 
   if (q.isError) {
     const notFound = q.error instanceof ApiError && q.error.status === 404;
-    return <p className="err">{notFound ? "商品が見つかりません。" : "読み込めませんでした。"}</p>;
+    return <p className="err">{notFound ? t("商品が見つかりません。") : t("読み込めませんでした。")}</p>;
   }
-  if (!q.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  if (!q.data) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
 
   const it = q.data;
   const images = (it.images ?? []).map(safeImageUrl).filter((u): u is string => !!u); // API が null を返しても落ちない
@@ -42,18 +43,18 @@ function ItemPage() {
       <div>
         <h1>{it.title}</h1>
         <p className="price" style={{ fontSize: 24 }}>
-          {formatPrice(it.price)} {it.shippingPayer && <span className="muted ship-note">{payerLabel[it.shippingPayer]}</span>}{" "}
+          {formatPrice(it.price)} {it.shippingPayer && <span className="muted ship-note">{t(payerLabel[it.shippingPayer] ?? "")}</span>}{" "}
           <LikeButton itemId={id} uid={auth.status === "in" && me.data ? auth.uid : ""} count={it.likeCount} />
         </p>
         {/* 詳細が届くまでは一覧の情報だけで描画し、届いたら説明などが追加される */}
         {it.condition && (
           <dl className="tx-terms item-spec">
-            <dt>商品の状態</dt>
-            <dd>{conditionLabel[it.condition] ?? it.condition}</dd>
+            <dt>{t("商品の状態")}</dt>
+            <dd>{t(conditionLabel[it.condition] ?? it.condition)}</dd>
             {it.shippingMethod && (
               <>
-                <dt>配送の方法</dt>
-                <dd>{methodLabel[it.shippingMethod]}</dd>
+                <dt>{t("配送の方法")}</dt>
+                <dd>{t(methodLabel[it.shippingMethod] ?? "")}</dd>
               </>
             )}
           </dl>
@@ -63,18 +64,18 @@ function ItemPage() {
         <div style={{ margin: "24px 0" }}>
           {auth.status === "out" ? (
             <Link to="/login" search={{ next: `/items/${id}` }} className="btn">
-              ログインして購入
+              {t("ログインして購入")}
             </Link>
           ) : me.data && it.sellerId === me.data.id ? (
-            <p className="muted">あなたが出品した商品です。</p>
+            <p className="muted">{t("あなたが出品した商品です。")}</p>
           ) : (
             onSale ? (
               <Link to="/items/$id/purchase" params={{ id }} className="btn">
-                購入手続きへ
+                {t("購入手続きへ")}
               </Link>
             ) : (
               <button className="btn" disabled>
-                売り切れました
+                {t("売り切れました")}
               </button>
             )
           )}
@@ -82,14 +83,14 @@ function ItemPage() {
         {auth.status !== "out" && me.data && it.sellerId && it.sellerId !== me.data.id && (
           <p>
             <button className="btn btn-sub" onClick={() => ask.mutate()} disabled={ask.isPending}>
-              {ask.isPending ? "開いています…" : "出品者に質問する"}
+              {ask.isPending ? t("開いています…") : t("出品者に質問する")}
             </button>
           </p>
         )}
         {auth.status === "out" && (
           <p>
             <Link to="/login" search={{ next: `/items/${id}` }} className="muted">
-              ログインすると出品者に質問できます
+              {t("ログインすると出品者に質問できます")}
             </Link>
           </p>
         )}
@@ -104,7 +105,8 @@ function ItemPage() {
         <div className="detail-full">
           {auth.status === "out" ? (
             <p className="muted">
-              <Link to="/login" search={{ next: `/items/${id}` }}>ログイン</Link>すると、この商品について AI に質問できます。
+              <Link to="/login" search={{ next: `/items/${id}` }}>{t("ログイン")}</Link>
+              {t("すると、この商品について AI に質問できます。")}
             </p>
           ) : (
             <AskAI itemId={id} onAskSeller={me.data && it.sellerId !== me.data.id ? () => ask.mutate() : undefined} />
@@ -123,13 +125,13 @@ function Gallery({ images, title, sold }: { images: string[]; title: string; sol
   return (
     <div>
       <div className="thumb">
-        {cur && <img key={cur} src={cur} alt={`${title}（${i + 1}/${images.length}枚目）`} width={800} height={800} fetchPriority={i === 0 ? "high" : "auto"} decoding="async" />}
+        {cur && <img key={cur} src={cur} alt={t("{title}（{i}/{n}枚目）", { title, i: i + 1, n: images.length })} width={800} height={800} fetchPriority={i === 0 ? "high" : "auto"} decoding="async" />}
         {sold && <span className="sold">SOLD</span>}
       </div>
       {images.length > 1 && (
-        <div className="gallery" role="group" aria-label="画像を選ぶ">
+        <div className="gallery" role="group" aria-label={t("画像を選ぶ")}>
           {images.map((u, n) => (
-            <button key={u} type="button" className={n === i ? "on" : ""} aria-current={n === i} aria-label={`${n + 1}枚目を表示`} onClick={() => setI(n)}>
+            <button key={u} type="button" className={n === i ? "on" : ""} aria-current={n === i} aria-label={t("{i}枚目を表示", { i: n + 1 })} onClick={() => setI(n)}>
               <img src={u} alt="" width={64} height={64} loading="lazy" decoding="async" />
             </button>
           ))}
@@ -155,24 +157,24 @@ function SellerControls({ id }: { id: string }) {
   return (
     <div className="seller-controls">
       <Link to="/items/$id/edit" params={{ id }} className="btn btn-sub">
-        編集する
+        {t("編集する")}
       </Link>
       {confirm ? (
         <span>
-          取り下げると、一覧にも詳細にも表示されなくなります。{" "}
+          {t("取り下げると、一覧にも詳細にも表示されなくなります。")}{" "}
           <button className="btn btn-sub" onClick={() => hide.mutate()} disabled={hide.isPending}>
-            取り下げる
+            {t("取り下げる")}
           </button>{" "}
           <button className="linkish" onClick={() => setConfirm(false)}>
-            やめる
+            {t("やめる")}
           </button>
         </span>
       ) : (
         <button className="linkish" onClick={() => setConfirm(true)}>
-          出品を取り下げる
+          {t("出品を取り下げる")}
         </button>
       )}
-      {hide.isError && <span className="err-inline">取り下げられませんでした（購入された可能性があります）。</span>}
+      {hide.isError && <span className="err-inline">{t("取り下げられませんでした（購入された可能性があります）。")}</span>}
     </div>
   );
 }
@@ -181,13 +183,13 @@ function SellerControls({ id }: { id: string }) {
 function SellerLink({ id }: { id: string }) {
   const u = useQuery(userQuery(id));
   if (u.isError) return null; // 出品者が引けなくても商品は見られる
-  if (!u.data) return <p className="muted">出品者: …</p>;
+  if (!u.data) return <p className="muted">{t("出品者: …")}</p>;
   return (
     <Link to="/users/$id" params={{ id }} className="seller">
       <Avatar url={u.data.avatarUrl} name={u.data.nickname} size={32} />
       <span>
         {u.data.nickname}
-        <span className="muted"> 取引完了 {u.data.sold}件・コメント {u.data.comments}件</span>
+        <span className="muted"> {t("取引完了 {sold}件・コメント {comments}件", { sold: u.data.sold, comments: u.data.comments })}</span>
       </span>
     </Link>
   );

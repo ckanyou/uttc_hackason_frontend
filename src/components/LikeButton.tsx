@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type LikeState } from "../lib/api";
 import { likeQuery, queryClient } from "../lib/queries";
+import { t } from "../lib/i18n";
 
 /**
  * いいね。押した瞬間に見た目を変え（楽観的更新）、失敗したら元に戻す。
@@ -28,7 +29,7 @@ export function LikeButton({ itemId, uid, count }: { itemId: string; uid: string
 
   if (!uid) {
     return (
-      <Link to="/login" search={{ next: `/items/${itemId}` }} className="like" aria-label={`ログインしていいねする（${count}件）`}>
+      <Link to="/login" search={{ next: `/items/${itemId}` }} className="like" aria-label={t("ログインしていいねする（{n}件）", { n: count })}>
         ♡ {count}
       </Link>
     );
@@ -40,7 +41,7 @@ export function LikeButton({ itemId, uid, count }: { itemId: string; uid: string
       type="button"
       className={liked ? "like on" : "like"}
       aria-pressed={liked}
-      aria-label={liked ? `いいねを取り消す（${n}件）` : `いいねする（${n}件）`}
+      aria-label={liked ? t("いいねを取り消す（{n}件）", { n }) : t("いいねする（{n}件）", { n })}
       disabled={q.isPending || m.isPending}
       onClick={() => m.mutate(!liked)}
     >

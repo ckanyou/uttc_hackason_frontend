@@ -4,17 +4,19 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Notification } from "../lib/api";
 import { notificationsQuery, queryClient } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
+import { dateFmt, t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/notifications")({ component: NotificationsPage });
 
 const text: Record<Notification["type"], (n: Notification) => string> = {
-  like: (n) => `${n.actorNickname ?? "誰か"} さんが「${n.itemTitle ?? "商品"}」にいいねしました`,
-  comment: (n) => `${n.actorNickname ?? "誰か"} さんが「${n.itemTitle ?? "商品"}」にコメントしました`,
-  purchase: (n) => `「${n.itemTitle ?? "商品"}」が ${n.actorNickname ?? "誰か"} さんに購入されました。発送の準備をしてください`,
-  review: (n) => `${n.actorNickname ?? "取引相手"} さんから「${n.itemTitle ?? "取引"}」の取引コメントが届きました`,
-  shipped: (n) => `「${n.itemTitle ?? "商品"}」が発送されました。届いたら受け取りの操作をしてください`,
-  received: (n) => `${n.actorNickname ?? "購入者"} さんが「${n.itemTitle ?? "商品"}」を受け取りました。取引が完了しました`,
-  cancel: (n) => `${n.actorNickname ?? "取引相手"} さんが「${n.itemTitle ?? "商品"}」の取引をキャンセルしました`,
+  like: (n) => t("{who} さんが「{item}」にいいねしました", { who: n.actorNickname ?? t("誰か"), item: n.itemTitle ?? t("商品") }),
+  comment: (n) => t("{who} さんが「{item}」にコメントしました", { who: n.actorNickname ?? t("誰か"), item: n.itemTitle ?? t("商品") }),
+  purchase: (n) =>
+    t("「{item}」が {who} さんに購入されました。発送の準備をしてください", { who: n.actorNickname ?? t("誰か"), item: n.itemTitle ?? t("商品") }),
+  review: (n) => t("{who} さんから「{item}」の取引コメントが届きました", { who: n.actorNickname ?? t("取引相手"), item: n.itemTitle ?? t("取引") }),
+  shipped: (n) => t("「{item}」が発送されました。届いたら受け取りの操作をしてください", { item: n.itemTitle ?? t("商品") }),
+  received: (n) => t("{who} さんが「{item}」を受け取りました。取引が完了しました", { who: n.actorNickname ?? t("購入者"), item: n.itemTitle ?? t("商品") }),
+  cancel: (n) => t("{who} さんが「{item}」の取引をキャンセルしました", { who: n.actorNickname ?? t("取引相手"), item: n.itemTitle ?? t("商品") }),
 };
 
 function NotificationsPage() {
@@ -32,19 +34,20 @@ function NotificationsPage() {
   if (auth.status === "out") {
     return (
       <p>
-        <Link to="/login" search={{ next: "/notifications" }}>ログイン</Link>するとお知らせを見られます。
+        <Link to="/login" search={{ next: "/notifications" }}>{t("ログイン")}</Link>
+        {t("するとお知らせを見られます。")}
       </p>
     );
   }
   if (!q.data) {
-    if (q.isError) return <p className="err">お知らせを読み込めませんでした。</p>;
-    return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+    if (q.isError) return <p className="err">{t("お知らせを読み込めませんでした。")}</p>;
+    return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   }
   return (
     <div className="form">
-      <h1>お知らせ</h1>
+      <h1>{t("お知らせ")}</h1>
       {q.data.length === 0 ? (
-        <p className="muted">お知らせはまだありません。</p>
+        <p className="muted">{t("お知らせはまだありません。")}</p>
       ) : (
         <ul className="convs">
           {q.data.map((n) => (
@@ -56,10 +59,10 @@ function NotificationsPage() {
                 className="conv-body"
               >
                 <span>
-                  {!n.read && <span className="count" aria-label="未読" />}
-                  {text[n.type]?.(n) ?? "お知らせ"}
+                  {!n.read && <span className="count" aria-label={t("未読")} />}
+                  {text[n.type]?.(n) ?? t("お知らせ")}
                 </span>
-                <span className="muted">{new Date(n.createdAt).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}</span>
+                <span className="muted">{dateFmt({ dateStyle: "short", timeStyle: "short" }).format(new Date(n.createdAt))}</span>
               </Link>
             </li>
           ))}

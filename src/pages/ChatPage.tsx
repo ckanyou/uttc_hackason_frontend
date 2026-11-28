@@ -8,17 +8,18 @@ import { itemQuery, userQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { record } from "../lib/perf";
 import { Negotiation } from "../components/Negotiation";
+import { dateFmt, t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/messages/$id")({ component: ChatPage });
 
-const timeFmt = new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit" });
+const timeFmt = () => dateFmt({ hour: "2-digit", minute: "2-digit" });
 const MAX_LEN = 1000;
 
 function ChatPage() {
   const { id } = Route.useParams();
   const { auth, me } = useMe();
   if (auth.status === "out" || me.data === null) return <Navigate to="/login" search={{ next: `/messages/${id}` }} replace />;
-  if (!me.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  if (!me.data) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   return <Chat key={id} id={id} myId={me.data.id} />;
 }
 
@@ -60,7 +61,7 @@ function Chat({ id, myId }: { id: string; myId: string }) {
       })
       .catch((e: unknown) => {
         if (ctl.signal.aborted) return;
-        setError(e instanceof ApiError && e.status === 404 ? "この会話は見つかりません。" : "読み込めませんでした。");
+        setError(e instanceof ApiError && e.status === 404 ? t("この会話は見つかりません。") : t("読み込めませんでした。"));
       });
     // 新着は WebSocket で即座に受け取る。つながっている間、新着確認は30秒おきの保険になる
     const sock = openChatSocket({
@@ -128,21 +129,21 @@ function Chat({ id, myId }: { id: string; myId: string }) {
   }
 
   if (error) return <p className="err">{error}</p>;
-  if (!conv) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  if (!conv) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
 
   const len = [...text.trim()].length;
   return (
     <div className="chat">
       <div className="chat-head">
         <Link to="/messages" className="muted">
-          ← 一覧
+          {t("← 一覧")}
         </Link>
         <strong>{other.data?.nickname ?? "…"}</strong>
-        <span className="muted" title={live === "live" ? "新着はすぐに届きます" : "数秒ごとに新着を確認しています"} style={{ fontSize: 12, color: live === "live" ? "#4ade80" : undefined }}>
-          {live === "live" ? "● リアルタイム" : live === "connecting" ? "○ 接続中" : "○ 自動更新"}
+        <span className="muted" title={live === "live" ? t("新着はすぐに届きます") : t("数秒ごとに新着を確認しています")} style={{ fontSize: 12, color: live === "live" ? "#4ade80" : undefined }}>
+          {live === "live" ? t("● リアルタイム") : live === "connecting" ? t("○ 接続中") : t("○ 自動更新")}
         </span>
         <Link to="/items/$id" params={{ id: conv.itemId }} className="chat-item muted">
-          {item.data?.title ?? "商品を見る"}
+          {item.data?.title ?? t("商品を見る")}
         </Link>
       </div>
       <ol
@@ -154,18 +155,18 @@ function Chat({ id, myId }: { id: string; myId: string }) {
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
       >
-        {messages.length === 0 && <li className="muted chat-empty">最初のメッセージを送りましょう。</li>}
+        {messages.length === 0 && <li className="muted chat-empty">{t("最初のメッセージを送りましょう。")}</li>}
         {messages.map((m) => (
           <li key={m.id} className={`bubble ${m.senderId === myId ? "bubble-me" : "bubble-other"}`}>
             {/* 本文はテキストとして描画する（HTML として解釈しない） */}
             <span className="bubble-body">{m.body}</span>
             <span className="bubble-meta">
-              {m.pending ? "送信中…" : m.failed ? (
+              {m.pending ? t("送信中…") : m.failed ? (
                 <button type="button" className="linkish" onClick={() => void send(m.body, m.id)}>
-                  送信できませんでした・再送
+                  {t("送信できませんでした・再送")}
                 </button>
               ) : (
-                timeFmt.format(new Date(m.createdAt))
+                timeFmt().format(new Date(m.createdAt))
               )}
             </span>
           </li>
@@ -176,8 +177,8 @@ function Chat({ id, myId }: { id: string; myId: string }) {
           convId={id}
           item={item.data}
           isSeller={conv.sellerId === myId}
-          onDraft={(t) => {
-            setText(t);
+          onDraft={(draft) => {
+            setText(draft);
             inputRef.current?.focus();
           }}
         />
@@ -185,20 +186,20 @@ function Chat({ id, myId }: { id: string; myId: string }) {
       <form className="chat-form" onSubmit={onSubmit}>
         <textarea
           ref={inputRef}
-          aria-label="メッセージ"
+          aria-label={t("メッセージ")}
           rows={2}
           value={text}
           maxLength={MAX_LEN + 100}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="メッセージ（Enter で送信、Shift+Enter で改行）"
+          placeholder={t("メッセージ（Enter で送信、Shift+Enter で改行）")}
         />
         <button className="btn" type="submit" disabled={len === 0 || len > MAX_LEN}>
-          送信
+          {t("送信")}
         </button>
       </form>
-      {len > MAX_LEN && <span className="err-inline">1000文字までです（{len}文字）</span>}
-      <p className="muted chat-note">連絡先の交換や、アプリの外での支払いはしないでください。</p>
+      {len > MAX_LEN && <span className="err-inline">{t("1000文字までです（{n}文字）", { n: len })}</span>}
+      <p className="muted chat-note">{t("連絡先の交換や、アプリの外での支払いはしないでください。")}</p>
     </div>
   );
 }

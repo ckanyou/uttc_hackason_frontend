@@ -7,6 +7,7 @@ import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
 import { methodLabel, payerLabel, PAYMENTS, PREFECTURES } from "../lib/labels";
 import { addressErrors, type AddressErrors } from "../lib/address";
+import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/items/$id/purchase")({ component: PurchasePage });
 
@@ -55,26 +56,26 @@ function PurchasePage() {
     },
     onError: (e) => {
       const msg: Record<number, string> = {
-        400: "支払方法と配送先を確かめてください。",
-        403: "自分の商品は購入できません。",
-        409: "この商品はすでに売れました。",
+        400: t("支払方法と配送先を確かめてください。"),
+        403: t("自分の商品は購入できません。"),
+        409: t("この商品はすでに売れました。"),
       };
-      setError((e instanceof ApiError && msg[e.status]) || "購入できませんでした。時間をおいて再度お試しください。");
+      setError((e instanceof ApiError && msg[e.status]) || t("購入できませんでした。時間をおいて再度お試しください。"));
     },
   });
 
-  if (done) return <PurchaseDone title={q.data?.title ?? "商品"} price={done.price} />;
+  if (done) return <PurchaseDone title={q.data?.title ?? t("商品")} price={done.price} />;
   if (auth.status === "out" || (auth.status === "in" && me.data === null)) {
     return <Navigate to="/login" search={{ next: `/items/${id}/purchase` }} replace />;
   }
-  if (q.isError) return <p className="err">商品が見つかりません。</p>;
-  if (!q.data || !me.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  if (q.isError) return <p className="err">{t("商品が見つかりません。")}</p>;
+  if (!q.data || !me.data) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   const it = q.data;
-  if (it.sellerId && it.sellerId === me.data.id) return <p className="err">自分の商品は購入できません。</p>;
+  if (it.sellerId && it.sellerId === me.data.id) return <p className="err">{t("自分の商品は購入できません。")}</p>;
   const onSale = it.status === "on_sale";
   const img = safeImageUrl(it.thumbnail ?? it.images?.[0] ?? "");
   const errs: AddressErrors = addressErrors(addr);
-  const paymentError = payment ? null : "支払方法を選んでください";
+  const paymentError = payment ? null : t("支払方法を選んでください");
   const anonymous = it.shippingMethod === "anonymous";
   const set = (k: keyof ShippingAddress) => (e: { target: { value: string } }) => {
     setEdited(true);
@@ -90,36 +91,36 @@ function PurchasePage() {
 
   return (
     <form className="form purchase" onSubmit={submit} noValidate>
-      <h1>購入の確認</h1>
+      <h1>{t("購入の確認")}</h1>
       <Link to="/items/$id" params={{ id }} className="tx-item">
         <span className="conv-thumb">{img && <img src={img} alt="" width={56} height={56} decoding="async" />}</span>
         <span>
           <strong>{it.title}</strong>
           <br />
-          <span className="price">{formatPrice(it.price)}</span> <span className="muted">{payerLabel[it.shippingPayer ?? "seller"]}</span>
+          <span className="price">{formatPrice(it.price)}</span> <span className="muted">{t(payerLabel[it.shippingPayer ?? "seller"] ?? "")}</span>
         </span>
       </Link>
 
       <dl className="tx-terms">
-        <dt>配送の方法</dt>
-        <dd>{methodLabel[it.shippingMethod ?? "undecided"]}</dd>
+        <dt>{t("配送の方法")}</dt>
+        <dd>{t(methodLabel[it.shippingMethod ?? "undecided"] ?? "")}</dd>
         {it.shippingPayer === "buyer" && (
           <>
-            <dt>送料</dt>
-            <dd>受け取りのときに配送業者へ支払います（着払い）</dd>
+            <dt>{t("送料")}</dt>
+            <dd>{t("受け取りのときに配送業者へ支払います（着払い）")}</dd>
           </>
         )}
       </dl>
 
       <fieldset>
-        <legend>支払方法</legend>
+        <legend>{t("支払方法")}</legend>
         {PAYMENTS.map((p) => (
           <label key={p.value} className={`choice${payment === p.value ? " on" : ""}`}>
             <input type="radio" name="payment" value={p.value} checked={payment === p.value} onChange={() => setPayment(p.value)} />
             <span>
-              {p.label}
+              {t(p.label)}
               <br />
-              <span className="muted">{p.note}</span>
+              <span className="muted">{t(p.note)}</span>
             </span>
           </label>
         ))}
@@ -127,54 +128,56 @@ function PurchasePage() {
       </fieldset>
 
       <fieldset>
-        <legend>配送先</legend>
+        <legend>{t("配送先")}</legend>
         <span className="muted">
-          {anonymous ? "匿名配送なので、出品者には氏名・住所は表示されません。" : "氏名・住所は、発送のために出品者にだけ表示されます。"}
-          {last.data && !edited && " 前回の配送先を入れています。"}
+          {anonymous ? t("匿名配送なので、出品者には氏名・住所は表示されません。") : t("氏名・住所は、発送のために出品者にだけ表示されます。")}
+          {last.data && !edited && t(" 前回の配送先を入れています。")}
         </span>
-        <label htmlFor="ship-name">お名前</label>
-        <input id="ship-name" autoComplete="name" value={addr.name} maxLength={50} placeholder="例: 山田 太郎" onChange={set("name")} />
+        <label htmlFor="ship-name">{t("お名前")}</label>
+        <input id="ship-name" autoComplete="name" value={addr.name} maxLength={50} placeholder={t("例: 山田 太郎")} onChange={set("name")} />
         {show("name")}
         <div className="row2">
           <div>
-            <label htmlFor="ship-postal">郵便番号</label>
+            <label htmlFor="ship-postal">{t("郵便番号")}</label>
             <input
               id="ship-postal"
               autoComplete="postal-code"
               inputMode="numeric"
               value={addr.postalCode}
               maxLength={8}
-              placeholder="例: 123-4567"
+              placeholder={t("例: 123-4567")}
               onChange={set("postalCode")}
             />
             {show("postalCode")}
           </div>
           <div>
-            <label htmlFor="ship-pref">都道府県</label>
+            <label htmlFor="ship-pref">{t("都道府県")}</label>
             <select id="ship-pref" autoComplete="address-level1" value={addr.prefecture} onChange={set("prefecture")}>
-              <option value="">選んでください</option>
+              <option value="">{t("選んでください")}</option>
               {PREFECTURES.map((p) => (
-                <option key={p}>{p}</option>
+                <option key={p} value={p}>
+                  {t(p)}
+                </option>
               ))}
             </select>
             {show("prefecture")}
           </div>
         </div>
-        <label htmlFor="ship-address">市区町村・番地・建物名</label>
+        <label htmlFor="ship-address">{t("市区町村・番地・建物名")}</label>
         <input
           id="ship-address"
           autoComplete="street-address"
           value={addr.address}
           maxLength={150}
-          placeholder="例: 千代田区千代田1-1 〇〇マンション101"
+          placeholder={t("例: 千代田区千代田1-1 〇〇マンション101")}
           onChange={set("address")}
         />
         {show("address")}
       </fieldset>
 
-      <p className="muted">このアプリはデモのため、実際の支払いは行われません（選んだ支払方法を記録するだけです）。</p>
+      <p className="muted">{t("このアプリはデモのため、実際の支払いは行われません（選んだ支払方法を記録するだけです）。")}</p>
       <button className="btn" disabled={!onSale || buy.isPending}>
-        {!onSale ? "売り切れました" : buy.isPending ? "処理中…" : `${formatPrice(it.price)} で購入する`}
+        {!onSale ? t("売り切れました") : buy.isPending ? t("処理中…") : t("{price} で購入する", { price: formatPrice(it.price) })}
       </button>
       {error && (
         <p role="alert" className="err">
@@ -201,20 +204,20 @@ function PurchaseDone({ title, price }: { title: string; price: number }) {
         ✓
       </div>
       <h1 ref={heading} tabIndex={-1} style={{ outline: "none" }}>
-        購入が完了しました
+        {t("購入が完了しました")}
       </h1>
       <p>
-        「{title}」を {formatPrice(price)} で購入しました。
+        {t("「{title}」を {price} で購入しました。", { title, price: formatPrice(price) })}
         <br />
-        手続きはこれで終わりです。この画面を離れても大丈夫です。
+        {t("手続きはこれで終わりです。この画面を離れても大丈夫です。")}
       </p>
-      <p className="muted">発送されるとお知らせが届きます。取引の状況はマイページの購入履歴で確認できます。</p>
+      <p className="muted">{t("発送されるとお知らせが届きます。取引の状況はマイページの購入履歴で確認できます。")}</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 320, margin: "24px auto 0" }}>
         <Link to="/login" className="btn">
-          マイページ（購入履歴）へ
+          {t("マイページ（購入履歴）へ")}
         </Link>
         <Link to="/" className="btn btn-sub">
-          さがすに戻る
+          {t("さがすに戻る")}
         </Link>
       </div>
     </section>
