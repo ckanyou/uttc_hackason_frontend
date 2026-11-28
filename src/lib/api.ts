@@ -202,12 +202,21 @@ export interface ItemsPage {
   nextCursor?: string;
 }
 
+export type PaymentMethod = "cash" | "app" | "bank";
+
+export interface PurchaseInput {
+  paymentMethod: PaymentMethod;
+  deliveryPlace: string;
+}
+
 export interface Transaction {
   id: string;
   itemId: string;
   buyerId: string;
   sellerId: string;
   price: number;
+  paymentMethod?: PaymentMethod | "";
+  deliveryPlace?: string;
   status: "paid" | "handed_over" | "buyer_reviewed" | "completed" | "canceled";
 }
 
@@ -368,8 +377,8 @@ export const api = {
   aiSearch: (text: string, signal?: AbortSignal) => request<SearchIntent>("/api/v1/ai/search", { method: "POST", body: { text }, signal }),
   checkItem: (body: { title: string; description: string; categoryId: string; price: number }, signal?: AbortSignal) =>
     request<ItemCheck>("/api/v1/ai/item-check", { method: "POST", body, signal }),
-  purchase: (id: string) =>
-    request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
+  purchase: (id: string, body: PurchaseInput) =>
+    request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST", body }),
 };
 
 export interface PerfStat {
