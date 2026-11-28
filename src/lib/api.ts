@@ -161,7 +161,7 @@ export interface Comment {
   createdAt: string;
 }
 
-export type NotificationType = "like" | "comment" | "purchase" | "review";
+export type NotificationType = "like" | "comment" | "purchase" | "review" | "cancel";
 
 export interface Notification {
   id: string;
