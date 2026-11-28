@@ -94,6 +94,16 @@ export interface NewItem {
   shipDays: ShipDays;
 }
 
+/** 値下げ交渉の提案。action は買い手なら propose / wait、売り手なら accept / counter / decline / wait */
+export interface NegotiationAdvice {
+  action: "propose" | "accept" | "counter" | "decline" | "wait";
+  price: number;
+  offer: number;
+  message: string;
+  reason: string;
+  market?: { low: number; high: number; price: number; sources: { title: string; url: string }[] };
+}
+
 export interface ConversationSummary {
   id: string;
   itemId: string;
@@ -373,6 +383,9 @@ export const api = {
       signal,
       headers: after ? { "X-After": after } : {},
     }),
+  /** 値下げ交渉の相談（AI）。自分の立場で次の一手を提案する */
+  negotiation: (id: string) =>
+    request<NegotiationAdvice>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation`, { method: "POST" }),
   sendMessage: (id: string, body: string) =>
     request<Message>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
   updateItem: (id: string, body: NewItem) =>

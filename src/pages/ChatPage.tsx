@@ -6,6 +6,7 @@ import { lastConfirmedId, mergeMessages, startPolling, type ChatMessage } from "
 import { itemQuery, userQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { record } from "../lib/perf";
+import { Negotiation } from "../components/Negotiation";
 
 export const Route = createLazyRoute("/messages/$id")({ component: ChatPage });
 
@@ -27,6 +28,7 @@ function Chat({ id, myId }: { id: string; myId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const listRef = useRef<HTMLOListElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true); // 一番下を見ているときだけ、新着で自動スクロールする
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
@@ -146,8 +148,20 @@ function Chat({ id, myId }: { id: string; myId: string }) {
           </li>
         ))}
       </ol>
+      {item.data && (
+        <Negotiation
+          convId={id}
+          item={item.data}
+          isSeller={conv.sellerId === myId}
+          onDraft={(t) => {
+            setText(t);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
       <form className="chat-form" onSubmit={onSubmit}>
         <textarea
+          ref={inputRef}
           aria-label="メッセージ"
           rows={2}
           value={text}
