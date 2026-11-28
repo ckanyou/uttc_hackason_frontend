@@ -100,6 +100,22 @@ export interface NegotiationAdvice {
   market?: { low: number; high: number; price: number; sources: { title: string; url: string }[] };
 }
 
+/** 独自モデルの推論結果。available=false はモデルに無いカテゴリ */
+export interface MLEstimate {
+  available: boolean;
+  category?: string;
+  probability?: number;
+  curve?: { price: number; probability: number }[];
+  auc?: number;
+  prior?: number;
+  priceCheck?: { anomaly: boolean; direction?: "low" | "high"; tier: number; tiers: number; typicalJPY: [number, number] };
+}
+
+export interface Recommendations {
+  basis: "personal" | "popular";
+  items: (ItemSummary & { because?: string })[];
+}
+
 export interface ConversationSummary {
   id: string;
   itemId: string;
@@ -424,6 +440,11 @@ export const api = {
   ) =>
     request<ItemCheck>("/api/v1/ai/item-check", { method: "POST", body, signal }),
   /** 最後に使った配送先（購入画面に最初から入れておく）。まだ無ければ null */
+  /** 独自モデル（MerRec で学習）の推論: 売れやすさと価格の確認。ログイン不要 */
+  mlEstimate: (q: { categoryId: string; condition: string; price: number; shippingPayer: string }, signal?: AbortSignal) =>
+    request<MLEstimate>(`/api/v1/ml/estimate?${new URLSearchParams({ ...q, price: String(q.price) })}`, { signal, auth: false }),
+  /** おすすめ（ログインは任意）。basis が personal なら手がかりから、popular ならいいねの多い順 */
+  recommendations: (signal?: AbortSignal) => request<Recommendations>("/api/v1/recommendations", { signal }),
   myAddress: (signal?: AbortSignal) =>
     request<{ address: ShippingAddress | null }>("/api/v1/users/me/address", { signal }).then((r) => r.address),
   purchase: (id: string, body: PurchaseInput) =>

@@ -11,6 +11,7 @@ import { itemPlaceholder, itemQuery, queryClient, userQuery } from "../lib/queri
 import { Avatar } from "../components/Avatar";
 import { formatPrice, safeImageUrl } from "../lib/format";
 import { t } from "../lib/i18n";
+import { CheapWarning } from "../components/SellEstimate";
 
 export const Route = createLazyRoute("/items/$id")({ component: ItemPage });
 
@@ -58,6 +59,9 @@ function ItemPage() {
               </>
             )}
           </dl>
+        )}
+        {onSale && it.categoryId && it.condition && !mine && (
+          <CheapWarning categoryId={it.categoryId} condition={it.condition} price={it.price} shippingPayer={it.shippingPayer ?? "seller"} />
         )}
         {it.sellerId && <SellerLink id={it.sellerId} />}
         {it.description && <p style={{ whiteSpace: "pre-wrap" }}>{it.description}</p>}
