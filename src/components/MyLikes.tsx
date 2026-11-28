@@ -10,7 +10,6 @@ export function MyLikes({ uid }: { uid: string }) {
   if (q.isError) return <p className="err">いいねした商品を読み込めませんでした。</p>;
   return (
     <section>
-      <h2>いいねした商品</h2>
       {q.data.length === 0 ? (
         <p className="muted">まだありません。商品ページの ♡ を押すとここに並びます。</p>
       ) : (

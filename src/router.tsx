@@ -4,6 +4,9 @@ import { recordNavigation } from "./lib/perf";
 import { parseSearch, type SearchParams } from "./lib/search";
 import { Header } from "./components/Header";
 
+/** マイページのタブ（購入履歴 / 出品履歴 / いいねした商品）。 */
+export type MyTab = "selling" | "likes";
+
 const rootRoute = createRootRoute({
   component: () => (
     <>
@@ -11,9 +14,6 @@ const rootRoute = createRootRoute({
       <main>
         <Outlet />
       </main>
-      <footer className="ftr">
-        <Link to="/perf">速さの計測</Link>
-      </footer>
     </>
   ),
   notFoundComponent: () => (
@@ -51,9 +51,10 @@ const itemRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
-  // ログイン後の戻り先（検証は safeNext で行う）
-  validateSearch: (s: Record<string, unknown>): { next?: string } => ({
+  // ログイン後の戻り先（検証は safeNext で行う）と、マイページで開いているタブ
+  validateSearch: (s: Record<string, unknown>): { next?: string; tab?: MyTab } => ({
     next: typeof s.next === "string" ? s.next : undefined,
+    tab: s.tab === "selling" || s.tab === "likes" ? s.tab : undefined, // 既定は購入履歴
   }),
 }).lazy(() => import("./pages/LoginPage").then((m) => m.Route));
 
@@ -74,6 +75,14 @@ const chatRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/messages/$id",
 }).lazy(() => import("./pages/ChatPage").then((m) => m.Route));
+
+const purchaseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/items/$id/purchase",
+  loader: ({ params }) => {
+    void queryClient.prefetchQuery(itemQuery(params.id));
+  },
+}).lazy(() => import("./pages/PurchasePage").then((m) => m.Route));
 
 const transactionRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -107,7 +116,7 @@ const perfRoute = createRoute({
   path: "/perf",
 }).lazy(() => import("./pages/PerfPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, userRoute, notificationsRoute, perfRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, purchaseRoute, userRoute, notificationsRoute, perfRoute]);
 
 export const router = createRouter({
   routeTree,

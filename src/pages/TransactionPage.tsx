@@ -5,6 +5,7 @@ import { api, ApiError, type TransactionView } from "../lib/api";
 import { transactionQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
+import { paymentLabel } from "../lib/labels";
 import { actionsFor, guidance, ratingLabel, statusLabel, stepIndex, STEPS } from "../lib/transaction";
 
 export const Route = createLazyRoute("/transactions/$id")({ component: TransactionPage });
@@ -93,6 +94,15 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
         <br />
         {guidance(tx.status, v.role)}
       </p>
+
+      {(tx.paymentMethod || tx.deliveryPlace) && (
+        <dl className="tx-terms">
+          <dt>支払方法</dt>
+          <dd>{paymentLabel[tx.paymentMethod ?? ""] ?? "未設定"}</dd>
+          <dt>受け取り場所</dt>
+          <dd>{tx.deliveryPlace || "未設定（メッセージで相談）"}</dd>
+        </dl>
+      )}
 
       {acts.includes("handover") && (
         <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ action: "handover" })}>

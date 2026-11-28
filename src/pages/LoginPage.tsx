@@ -5,9 +5,11 @@ import { api, ApiError } from "../lib/api";
 import { devLogin, firebaseEnabled, loadFirebase, loginWithGoogle, logout } from "../lib/auth";
 import { meQuery } from "../lib/queries";
 import { safeNext, useMe } from "../lib/useAuth";
-import { MyTransactions } from "../components/MyTransactions";
-import { MyItems } from "../components/MyItems";
+import { useQuery } from "@tanstack/react-query";
+import { isMyTurn, PurchaseHistory } from "../components/MyTransactions";
+import { SellingHistory } from "../components/MyItems";
 import { MyLikes } from "../components/MyLikes";
+import { transactionsQuery } from "../lib/queries";
 import { ProfileForm } from "../components/ProfileForm";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
@@ -15,7 +17,7 @@ const routeApi = getRouteApi("/login");
 
 function LoginPage() {
   const { auth, me } = useMe();
-  const { next } = routeApi.useSearch();
+  const { next, tab } = routeApi.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -37,18 +39,16 @@ function LoginPage() {
   if (me.data === null) return <RegisterForm uid={auth.uid} />;
 
   return (
-    <div className="form">
-      <h1>マイページ</h1>
-      {me.data && <ProfileForm uid={auth.uid} me={me.data} />}
-      {auth.email && <p className="muted">{auth.email} でログイン中</p>}
-      <p>
+    <div className="mypage">
+      <div className="mypage-head">
+        <h1>マイページ</h1>
         <Link to="/sell" className="btn">
           出品する
         </Link>
-      </p>
-      <MyItems uid={auth.uid} />
-      <MyTransactions uid={auth.uid} />
-      <MyLikes uid={auth.uid} />
+      </div>
+      {me.data && <ProfileForm uid={auth.uid} me={me.data} />}
+      {auth.email && <p className="muted">{auth.email} でログイン中</p>}
+      <MyTabs uid={auth.uid} tab={tab ?? "buying"} />
       <button className="btn btn-sub" onClick={() =>
           void logout().then(() => {
             qc.removeQueries({ queryKey: ["me"] }); // 共用 PC で次の人に情報を残さない
@@ -151,5 +151,54 @@ function DevLogin() {
         ログイン
       </button>
     </form>
+  );
+}
+
+const TABS = [
+  { key: "buying", label: "購入履歴" },
+  { key: "selling", label: "出品履歴" },
+  { key: "likes", label: "いいねした商品" },
+] as const;
+
+/**
+ * 購入履歴・出品履歴・いいねした商品を横に並べて切り替える。開いているタブは URL（?tab=）に持つので、
+ * 取引画面から戻っても同じタブが開く。「あなたの番」の取引があるタブには数を出す。
+ */
+function MyTabs({ uid, tab }: { uid: string; tab: "buying" | "selling" | "likes" }) {
+  const navigate = useNavigate();
+  const buying = useQuery(transactionsQuery(uid, "buying"));
+  const selling = useQuery(transactionsQuery(uid, "selling"));
+  const turns = {
+    buying: buying.data?.filter(isMyTurn).length ?? 0,
+    selling: selling.data?.filter(isMyTurn).length ?? 0,
+    likes: 0,
+  };
+  return (
+    <section>
+      <div className="tabs" role="tablist" aria-label="マイページ">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            id={`tab-${t.key}`}
+            role="tab"
+            aria-selected={tab === t.key}
+            aria-controls="mypage-panel"
+            onClick={() => void navigate({ to: "/login", search: t.key === "buying" ? {} : { tab: t.key }, replace: true })}
+          >
+            {t.label}
+            {turns[t.key] > 0 && (
+              <span className="count" aria-label={`${turns[t.key]}件があなたの番`}>
+                {turns[t.key]}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      <div id="mypage-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {tab === "buying" && <PurchaseHistory uid={uid} />}
+        {tab === "selling" && <SellingHistory uid={uid} />}
+        {tab === "likes" && <MyLikes uid={uid} />}
+      </div>
+    </section>
   );
 }

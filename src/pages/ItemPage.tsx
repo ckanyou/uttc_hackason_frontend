@@ -25,24 +25,6 @@ function ItemPage() {
     onError: () => setMessage("メッセージを始められませんでした。"),
   });
 
-  const purchase = useMutation({
-    mutationFn: () => api.purchase(id),
-    onSuccess: (tx) => {
-      void queryClient.invalidateQueries({ queryKey: ["item", id] });
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
-      void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      void queryClient.invalidateQueries({ queryKey: ["badges"] });
-      void navigate({ to: "/transactions/$id", params: { id: tx.id } }); // 購入したら取引画面へ
-    },
-    onError: (e) => {
-      const msg: Record<number, string> = {
-        401: "ログインしてください。", 403: "自分の商品は購入できません（または未登録です）。",
-        409: "この商品はすでに売れました。",
-      };
-      setMessage((e instanceof ApiError && msg[e.status]) || "購入できませんでした。");
-    },
-  });
-
   if (q.isError) {
     const notFound = q.error instanceof ApiError && q.error.status === 404;
     return <p className="err">{notFound ? "商品が見つかりません。" : "読み込めませんでした。"}</p>;
@@ -74,9 +56,15 @@ function ItemPage() {
           ) : me.data && it.sellerId === me.data.id ? (
             <p className="muted">あなたが出品した商品です。</p>
           ) : (
-            <button className="btn" disabled={!onSale || purchase.isPending} onClick={() => purchase.mutate()}>
-              {onSale ? (purchase.isPending ? "処理中…" : "購入する") : "売り切れました"}
-            </button>
+            onSale ? (
+              <Link to="/items/$id/purchase" params={{ id }} className="btn">
+                購入手続きへ
+              </Link>
+            ) : (
+              <button className="btn" disabled>
+                売り切れました
+              </button>
+            )
           )}
         </div>
         {auth.status !== "out" && me.data && it.sellerId && it.sellerId !== me.data.id && (

@@ -1,47 +1,69 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { myItemsQuery } from "../lib/queries";
+import { myItemsQuery, transactionsQuery } from "../lib/queries";
 import { formatPrice, safeImageUrl } from "../lib/format";
+import { statusLabel as txStatusLabel } from "../lib/transaction";
+import { isMyTurn } from "./MyTransactions";
+import type { TransactionSummary } from "../lib/api";
 
-const statusLabel: Record<string, string> = { on_sale: "出品中", trading: "取引中", sold: "売り切れ" };
+/**
+ * マイページの「出品履歴」。出品した商品を新しい順に並べ、売れたものは取引画面へ、出品中のものは編集へ進める。
+ * 出品の一覧と「出品した取引」の一覧を商品 ID で突き合わせる（取引中・売れた商品にだけ取引がある）。
+ */
+export function SellingHistory({ uid }: { uid: string }) {
+  const items = useQuery(myItemsQuery(uid));
+  const txs = useQuery(transactionsQuery(uid, "selling"));
+  if (items.isPending || txs.isPending) return <div className="skel" style={{ minHeight: 80 }} aria-busy="true" aria-label="読み込み中" />;
+  if (items.isError || txs.isError) return <p className="err">出品履歴を読み込めませんでした。</p>;
+  if (items.data.length === 0) {
+    return (
+      <p className="muted">
+        まだ出品していません。右上の「出品する」から始められます。
+      </p>
+    );
+  }
+  // キャンセルされた取引は除く（商品は出品中に戻っている）。同じ商品に複数あれば新しいもの
+  const byItem = new Map<string, TransactionSummary>();
+  for (const t of txs.data) if (t.status !== "canceled" && !byItem.has(t.itemId)) byItem.set(t.itemId, t);
 
-/** マイページの「出品した商品」。出品中なら編集できる。 */
-export function MyItems({ uid }: { uid: string }) {
-  const q = useQuery(myItemsQuery(uid));
-  if (q.isPending) return <div className="skel" style={{ minHeight: 80 }} aria-busy="true" aria-label="読み込み中" />;
-  if (q.isError) return <p className="err">出品した商品を読み込めませんでした。</p>;
   return (
-    <section>
-      <h2>出品した商品</h2>
-      {q.data.length === 0 ? (
-        <p className="muted">
-          まだ出品していません。<Link to="/sell">出品する</Link>
-        </p>
-      ) : (
-        <ul className="convs">
-          {q.data.map((it) => {
-            const img = safeImageUrl(it.thumbnail);
-            return (
-              <li key={it.id} className="conv">
-                <Link to="/items/$id" params={{ id: it.id }} className="conv-thumb">
-                  {img && <img src={img} alt="" width={56} height={56} loading="lazy" decoding="async" />}
+    <ul className="convs">
+      {items.data.map((it) => {
+        const img = safeImageUrl(it.thumbnail);
+        const tx = byItem.get(it.id);
+        const body = (
+          <>
+            <span className="conv-thumb">{img && <img src={img} alt="" width={56} height={56} loading="lazy" decoding="async" />}</span>
+            <span className="conv-body">
+              <span className="conv-head">
+                <strong className="conv-item">{it.title}</strong>
+                {tx && isMyTurn(tx) && <span className="turn">あなたの番</span>}
+              </span>
+              <span className="muted">
+                {formatPrice(it.price)}・{tx ? `${txStatusLabel[tx.status]}・${tx.otherNickname}` : "出品中"}
+              </span>
+            </span>
+          </>
+        );
+        return (
+          <li key={it.id} className="conv-row">
+            {tx ? (
+              <Link to="/transactions/$id" params={{ id: tx.id }} className="conv">
+                {body}
+              </Link>
+            ) : (
+              <>
+                <Link to="/items/$id" params={{ id: it.id }} className="conv">
+                  {body}
                 </Link>
-                <Link to="/items/$id" params={{ id: it.id }} className="conv-body">
-                  <strong className="conv-item">{it.title}</strong>
-                  <span className="muted">
-                    {formatPrice(it.price)}・{statusLabel[it.status] ?? it.status}
-                  </span>
+                <Link to="/items/$id/edit" params={{ id: it.id }} className="btn btn-sub">
+                  編集
                 </Link>
-                {it.status === "on_sale" && (
-                  <Link to="/items/$id/edit" params={{ id: it.id }} className="btn btn-sub">
-                    編集
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
