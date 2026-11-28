@@ -39,11 +39,13 @@ export interface PollerOptions {
   fastMs?: number;
   slowMs?: number;
   idleAfterMs?: number; // この間新着がなければ間隔を延ばす
+  liveMs?: number; // WebSocket でつながっている間の間隔（取りこぼしの保険なので長く）
   doc?: Pick<Document, "hidden" | "addEventListener" | "removeEventListener">;
 }
 
 /** 新着確認を繰り返す。戻り値の関数で完全に止まる（タイマー・通信・イベント登録をすべて片付ける）。 */
-export function startPolling({ tick, fastMs = 3000, slowMs = 10_000, idleAfterMs = 60_000, doc = document }: PollerOptions) {
+export function startPolling({ tick, fastMs = 3000, slowMs = 10_000, idleAfterMs = 60_000, liveMs = 30_000, doc = document }: PollerOptions) {
+  let live = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let ctl: AbortController | undefined;
   let lastActivity = Date.now();
@@ -52,7 +54,7 @@ export function startPolling({ tick, fastMs = 3000, slowMs = 10_000, idleAfterMs
   const schedule = () => {
     if (stopped || doc.hidden) return;
     const idle = Date.now() - lastActivity > idleAfterMs;
-    timer = setTimeout(run, idle ? slowMs : fastMs);
+    timer = setTimeout(run, live ? liveMs : idle ? slowMs : fastMs);
   };
   const run = async () => {
     timer = undefined;
@@ -78,6 +80,25 @@ export function startPolling({ tick, fastMs = 3000, slowMs = 10_000, idleAfterMs
   schedule();
 
   return {
+    /**
+     * WebSocket でつながったら true（新着は即座に届くので、確認は保険として間隔を延ばす）。
+     * false に戻ったら（切れたら）すぐ1回確認して、いつもの間隔に戻す。
+     */
+    setLive(v: boolean) {
+      if (live === v || stopped) return;
+      live = v;
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      if (v) schedule();
+      else void run();
+    },
+    /** すぐ1回確認する（つなぎ直したときに、切れていた間の分を取る）。 */
+    now() {
+      if (stopped) return;
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      void run();
+    },
     /** 自分が送ったときなど、動きがあったことを知らせて間隔を戻す。 */
     poke() {
       lastActivity = Date.now();

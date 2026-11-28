@@ -45,6 +45,26 @@ describe("startPolling", () => {
     };
   }
 
+  it("WebSocket でつながっている間は保険の長い間隔、切れたらすぐ確認していつもの間隔", async () => {
+    const doc = fakeDoc();
+    const tick = vi.fn(async () => false);
+    const p = startPolling({ tick, fastMs: 1000, liveMs: 30_000, doc: doc as never });
+    p.setLive(true);
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(tick).toHaveBeenCalledTimes(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(tick).toHaveBeenCalledTimes(1);
+    p.setLive(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tick).toHaveBeenCalledTimes(2); // 切れた瞬間に確認
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(tick).toHaveBeenCalledTimes(3);
+    p.now();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tick).toHaveBeenCalledTimes(4);
+    p.stop();
+  });
+
   it("見ている間は速く、動きがなければ遅く、隠れたら止まり、戻ったらすぐ確認する", async () => {
     const doc = fakeDoc();
     const tick = vi.fn(async () => false);

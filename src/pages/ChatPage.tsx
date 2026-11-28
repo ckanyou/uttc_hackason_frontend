@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createLazyRoute, Link, Navigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Conversation } from "../lib/api";
+import { api, apiOrigin, ApiError, idToken, type Conversation } from "../lib/api";
+import { openChatSocket, socketUrl, type SocketState } from "../lib/chatSocket";
 import { lastConfirmedId, mergeMessages, startPolling, type ChatMessage } from "../lib/chat";
 import { itemQuery, userQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
@@ -30,9 +31,12 @@ function Chat({ id, myId }: { id: string; myId: string }) {
   const listRef = useRef<HTMLOListElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true); // 一番下を見ているときだけ、新着で自動スクロールする
+  const myIdRef = useRef(myId);
+  myIdRef.current = myId;
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
   const pollerRef = useRef<ReturnType<typeof startPolling> | null>(null);
+  const [live, setLive] = useState<SocketState>("connecting");
 
   // 最初の読み込みと、新着の確認。画面を離れたらすべて止める。
   useEffect(() => {
@@ -58,8 +62,24 @@ function Chat({ id, myId }: { id: string; myId: string }) {
         if (ctl.signal.aborted) return;
         setError(e instanceof ApiError && e.status === 404 ? "この会話は見つかりません。" : "読み込めませんでした。");
       });
+    // 新着は WebSocket で即座に受け取る。つながっている間、新着確認は30秒おきの保険になる
+    const sock = openChatSocket({
+      url: socketUrl(apiOrigin(), id),
+      token: idToken,
+      onMessage: (m) => {
+        setMessages((prev) => mergeMessages(prev, [m]));
+        // 相手からの新着は、すぐ1回取りに行って既読にする（ヘッダーの未読の数が残らないように）
+        if (m.senderId !== myIdRef.current) pollerRef.current?.now();
+      },
+      onState: (s) => {
+        setLive(s);
+        pollerRef.current?.setLive(s === "live");
+      },
+      onReady: () => pollerRef.current?.now(), // 切れていた間の分を取る
+    });
     return () => {
       ctl.abort();
+      sock.close();
       pollerRef.current?.stop();
       pollerRef.current = null;
     };
@@ -118,6 +138,9 @@ function Chat({ id, myId }: { id: string; myId: string }) {
           ← 一覧
         </Link>
         <strong>{other.data?.nickname ?? "…"}</strong>
+        <span className="muted" title={live === "live" ? "新着はすぐに届きます" : "数秒ごとに新着を確認しています"} style={{ fontSize: 12, color: live === "live" ? "#4ade80" : undefined }}>
+          {live === "live" ? "● リアルタイム" : live === "connecting" ? "○ 接続中" : "○ 自動更新"}
+        </span>
         <Link to="/items/$id" params={{ id: conv.itemId }} className="chat-item muted">
           {item.data?.title ?? "商品を見る"}
         </Link>
