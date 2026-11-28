@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Condition, type Item, type ItemCheck } from "../lib/api";
+import { api, ApiError, type Condition, type Item, type ItemCheck, type ShipDays, type ShippingMethod, type ShippingPayer } from "../lib/api";
 import { categoriesQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
-import { CONDITIONS } from "../lib/labels";
+import { CONDITIONS, DAYS, METHODS, PAYERS, PREFECTURES } from "../lib/labels";
 import { charCount, LIMITS, toNewItem, validateSell, type SellErrors, type SellForm } from "../lib/sell";
 import { formatPrice } from "../lib/format";
-import { AIError, aiErrorMessage, streamDescription, type StreamStats, type Suggestion } from "../lib/ai";
+import { AIError, aiErrorMessage, streamDescription, type MarketPrice, type StreamStats, type Suggestion } from "../lib/ai";
 import { conditionLabel } from "../lib/labels";
 import { record } from "../lib/perf";
 
@@ -43,12 +43,20 @@ export function SellFormView({ initial }: { initial?: Item }) {
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
   const [condition, setCondition] = useState<Condition | "">((initial?.condition as Condition | undefined) ?? "");
   const [price, setPrice] = useState(initial ? String(initial.price) : "");
+  // 配送の取り決め（一般的なフリマアプリと同じ。新しい出品の既定は送料込み・匿名配送・2〜3日）
+  const [shippingPayer, setPayer] = useState<ShippingPayer>(initial?.shippingPayer ?? "seller");
+  const [shippingMethod, setMethod] = useState<ShippingMethod>(initial?.shippingMethod ?? (initial ? "undecided" : "anonymous"));
+  const [shipFrom, setShipFrom] = useState(initial?.shipFrom ?? "");
+  const [shipDays, setShipDays] = useState<ShipDays>(initial?.shipDays ?? "2-3");
+  // ほかのサイトの相場。届いたら価格の提案はこちらを優先する（このアプリの中の似た商品より広く参考にできる）
+  const [market, setMarket] = useState<MarketPrice | null>(null);
+  const marketRef = useRef<MarketPrice | null>(null);
   // AI の提案。空欄だった項目には自動で入れ、どれに入れたかを覚えて「AI の提案」と表示する。
   // 出品者が先に入れていた項目は上書きせず、「適用」ボタンで選べるようにする
   const [sug, setSug] = useState<Suggestion | null>(null);
   const [aiFilled, setAIFilled] = useState<Set<"categoryId" | "condition" | "price">>(new Set());
-  const current = useRef({ categoryId, condition, price });
-  current.current = { categoryId, condition, price };
+  const current = useRef({ categoryId, condition, price, aiPrice: false });
+  current.current = { categoryId, condition, price, aiPrice: aiFilled.has("price") };
   // 編集のときは、いまの画像を「送信済み」として並べる（もう一度アップロードしない）
   const [slots, setSlots] = useState<Slot[]>(() =>
     (initial?.images ?? []).map((url, i) => ({
@@ -79,7 +87,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
   }, []);
 
   const form: SellForm = {
-    title, description, categoryId, condition, price,
+    title, description, categoryId, condition, price, shippingPayer, shippingMethod, shipFrom, shipDays,
     images: slots.filter((s) => s.status === "done").map((s) => s.url!),
     thumbnail: slots.find((s) => s.status === "done")?.thumb,
   };
@@ -95,6 +103,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
     aiCtl.current = ctl;
     setAI({ running: true, prev });
     setDescription("");
+    setMarket(null);
+    marketRef.current = null;
     let got = false;
     try {
       const stats = await streamDescription(
@@ -111,6 +121,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
         },
         ctl.signal,
         applySuggestion,
+        applyMarket,
       );
       setAI({ running: false, stats, prev });
       record("ai_desc", stats.firstMs, "/sell");
@@ -127,6 +138,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
   }
 
   function applySuggestion(s: Suggestion) {
+    const m = marketRef.current; // 相場が先に届いていたら、価格はそちらのまま
+    if (m) s = { ...s, price: m.price, priceReason: m.reason };
     setSug(s);
     const now = current.current;
     const filled = new Set<"categoryId" | "condition" | "price">();
@@ -138,12 +151,24 @@ export function SellFormView({ initial }: { initial?: Item }) {
       setCondition(s.condition);
       filled.add("condition");
     }
-    if (s.price && !now.price.trim()) {
+    if (s.price && (!now.price.trim() || now.aiPrice)) {
       setPrice(String(s.price));
       filled.add("price");
     }
     // 前回 AI が入れて、出品者がまだ変えていない項目の印は残す
     setAIFilled((prev) => new Set([...prev, ...filled]));
+  }
+
+  function applyMarket(m: MarketPrice) {
+    marketRef.current = m;
+    setMarket(m);
+    setSug((s) => ({ categoryId: s?.categoryId ?? "", condition: s?.condition ?? "", price: m.price, priceReason: m.reason }));
+    // 空欄か、AI が入れたままの価格なら、相場からの提案に置き換える（出品者が入れた価格は変えない）
+    const now = current.current;
+    if (!now.price.trim() || now.aiPrice) {
+      setPrice(String(m.price));
+      setAIFilled((prev) => new Set(prev).add("price"));
+    }
   }
 
   /** 項目の横に出す「AI の提案」の印、または（出品者の値と違うとき）提案を適用するボタン。 */
@@ -412,6 +437,76 @@ export function SellFormView({ initial }: { initial?: Item }) {
       {!errors.price && priceNum > 0 && <span className="muted">{formatPrice(priceNum)}</span>}
       {aiHint("price")}
       {show("price")}
+      {ai.running && !market && <span className="muted">ほかのサイトの相場を調べています…</span>}
+      {market && (
+        <div className="market" role="status">
+          ほかのサイトの中古の相場{market.low > 0 && market.high > 0 ? `: ${formatPrice(market.low)}〜${formatPrice(market.high)}` : ""}
+          {market.sources.length > 0 && (
+            <span className="muted">
+              {" "}参考:{" "}
+              {market.sources.map((s, i) => (
+                <span key={s.url}>
+                  {i > 0 && "・"}
+                  <a href={s.url} target="_blank" rel="noopener noreferrer nofollow">
+                    {s.title}
+                  </a>
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+
+      <fieldset className="ship">
+        <legend>配送について</legend>
+        <label htmlFor="payer">配送料の負担</label>
+        <select
+          id="payer"
+          value={shippingPayer}
+          onChange={(e) => {
+            const v = e.target.value as ShippingPayer;
+            setPayer(v);
+            if (v === "buyer" && shippingMethod === "anonymous") setMethod("undecided"); // 匿名配送は送料込みのときだけ
+          }}
+        >
+          {PAYERS.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="method">配送の方法</label>
+        <select id="method" value={shippingMethod} onChange={(e) => setMethod(e.target.value as ShippingMethod)}>
+          {METHODS.map((m) => (
+            <option key={m.value} value={m.value} disabled={m.value === "anonymous" && shippingPayer === "buyer"}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <span className="muted">{METHODS.find((m) => m.value === shippingMethod)?.note}</span>
+        {show("shippingMethod")}
+        <div className="row2">
+          <div>
+            <label htmlFor="from">発送元の地域</label>
+            <select id="from" value={shipFrom} onChange={(e) => setShipFrom(e.target.value)}>
+              <option value="">選んでください（任意）</option>
+              {PREFECTURES.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="days">発送までの日数</label>
+            <select id="days" value={shipDays} onChange={(e) => setShipDays(e.target.value as ShipDays)}>
+              {DAYS.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </fieldset>
 
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
         {submitting ? "保存中…" : uploading ? "画像を送信中…" : initial ? "変更を保存" : "出品する"}

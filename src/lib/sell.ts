@@ -1,6 +1,6 @@
 // 出品フォームの入力チェック。バックエンド（internal/domain/item.go）と同じ条件にして、
 // 送信する前に画面で気づけるようにする（最終的な判定はバックエンドが行う）。
-import type { Condition, NewItem } from "./api";
+import type { Condition, NewItem, ShipDays, ShippingMethod, ShippingPayer } from "./api";
 
 export const LIMITS = {
   minPrice: 300,
@@ -18,6 +18,10 @@ export interface SellForm {
   price: string; // 入力欄の文字列のまま持つ
   images: string[]; // アップロード済みの URL
   thumbnail?: string; // 1枚目の一覧用の小さい画像（あれば）
+  shippingPayer: ShippingPayer;
+  shippingMethod: ShippingMethod;
+  shipFrom: string;
+  shipDays: ShipDays;
 }
 
 export type SellErrors = Partial<Record<keyof SellForm, string>>;
@@ -43,6 +47,7 @@ export function validateSell(f: SellForm): SellErrors {
   if (Number.isNaN(price) || price < LIMITS.minPrice || price > LIMITS.maxPrice) {
     e.price = "300〜9,999,999円で入力してください";
   }
+  if (f.shippingMethod === "anonymous" && f.shippingPayer !== "seller") e.shippingMethod = "匿名配送は「送料込み」のときだけ選べます";
   if (f.images.length === 0) e.images = "画像を1枚以上追加してください";
   else if (f.images.length > LIMITS.maxImages) e.images = `画像は${LIMITS.maxImages}枚までです`;
   return e;
@@ -57,5 +62,9 @@ export function toNewItem(f: SellForm): NewItem {
     price: parsePrice(f.price),
     images: f.images,
     thumbnail: f.thumbnail ?? "",
+    shippingPayer: f.shippingPayer,
+    shippingMethod: f.shippingMethod,
+    shipFrom: f.shipFrom,
+    shipDays: f.shipDays,
   };
 }

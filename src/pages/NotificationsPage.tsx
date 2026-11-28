@@ -10,8 +10,10 @@ export const Route = createLazyRoute("/notifications")({ component: Notification
 const text: Record<Notification["type"], (n: Notification) => string> = {
   like: (n) => `${n.actorNickname ?? "誰か"} さんが「${n.itemTitle ?? "商品"}」にいいねしました`,
   comment: (n) => `${n.actorNickname ?? "誰か"} さんが「${n.itemTitle ?? "商品"}」にコメントしました`,
-  purchase: (n) => `「${n.itemTitle ?? "商品"}」が ${n.actorNickname ?? "誰か"} さんに購入されました。受け渡しの準備をしてください`,
+  purchase: (n) => `「${n.itemTitle ?? "商品"}」が ${n.actorNickname ?? "誰か"} さんに購入されました。発送の準備をしてください`,
   review: (n) => `${n.actorNickname ?? "取引相手"} さんから「${n.itemTitle ?? "取引"}」の取引コメントが届きました`,
+  shipped: (n) => `「${n.itemTitle ?? "商品"}」が発送されました。届いたら受け取りの操作をしてください`,
+  received: (n) => `${n.actorNickname ?? "購入者"} さんが「${n.itemTitle ?? "商品"}」を受け取りました。取引が完了しました`,
   cancel: (n) => `${n.actorNickname ?? "取引相手"} さんが「${n.itemTitle ?? "商品"}」の取引をキャンセルしました`,
 };
 

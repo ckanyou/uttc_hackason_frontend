@@ -19,13 +19,13 @@ describe("actionsFor（バックエンドの遷移表と同じか）", () => {
   it("段階と案内", () => {
     expect(STEPS.map((s) => s.status)).toEqual(["paid", "handed_over", "completed"]);
     expect(stepIndex("completed")).toBe(2);
-    expect(stepIndex("buyer_reviewed")).toBe(1); // 以前の流れの「評価済み」は受け渡しの段
+    expect(stepIndex("buyer_reviewed")).toBe(1); // 以前の流れの「評価済み」は発送の段
     expect(stepIndex("canceled")).toBe(-1);
-    expect(guidance("paid", "seller")).toContain("受け渡し完了");
-    expect(guidance("handed_over", "buyer")).toContain("受け取り完了");
+    expect(guidance("paid", "seller")).toContain("発送しました");
+    expect(guidance("handed_over", "buyer")).toContain("受け取りました");
   });
 
-  it("取引コメントは受け渡しの後だけ（キャンセルは不可）", () => {
+  it("取引コメントは発送の後だけ（キャンセルは不可）", () => {
     expect(["paid", "handed_over", "buyer_reviewed", "completed", "canceled"].map((s) => canComment(s as never))).toEqual([
       false, true, true, true, false,
     ]);
