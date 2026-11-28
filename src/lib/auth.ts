@@ -60,6 +60,8 @@ export function loadFirebase(): Promise<FirebaseModule> {
         const ls = storage("local");
         if (u) {
           ls?.setItem(HINT_KEY, "1");
+          // ログインした人は書き込む可能性が高いので、空き時間に App Check を準備しておく
+          void import("./appcheck").then((m) => m.warmAppCheck());
           emit({ status: "in", uid: u.uid, email: u.email ?? undefined });
         } else {
           ls?.removeItem(HINT_KEY);

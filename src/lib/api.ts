@@ -226,10 +226,16 @@ export function setTokenProvider(fn: () => Promise<string | null>) {
   tokenProvider = fn;
 }
 
-async function headersFor(hasBody: boolean, auth = true): Promise<Record<string, string>> {
+async function headersFor(hasBody: boolean, auth = true, write = false): Promise<Record<string, string>> {
   const headers: Record<string, string> = {};
-  const token = auth ? await tokenProvider() : null;
+  // ID トークンと App Check のトークンは並行して取る（直列に待たない）
+  const [token, appCheck] = await Promise.all([
+    auth ? tokenProvider() : null,
+    // 読み取り（GET）には付けない。サーバーも GET は確かめない（初回表示で reCAPTCHA を読まないため）
+    write ? import("./appcheck").then((m) => m.appCheckToken()) : null,
+  ]);
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (appCheck) headers["X-Firebase-AppCheck"] = appCheck;
   if (hasBody) headers["Content-Type"] = "application/json";
   return headers;
 }
@@ -255,7 +261,7 @@ export async function requestStream(
 ): Promise<ReadableStream<Uint8Array>> {
   const res = await fetch(BASE + path, {
     method: "POST",
-    headers: { ...(await headersFor(true)), Accept: "text/event-stream" },
+    headers: { ...(await headersFor(true, true, true)), Accept: "text/event-stream" },
     body: JSON.stringify(body),
     signal,
     credentials: "omit",
@@ -278,9 +284,10 @@ export async function request<T>(
     headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
-  const headers = { ...(await headersFor(init.body !== undefined, init.auth ?? true)), ...init.headers };
+  const method = init.method ?? "GET";
+  const headers = { ...(await headersFor(init.body !== undefined, init.auth ?? true, method !== "GET")), ...init.headers };
   const res = await fetch(BASE + path, {
-    method: init.method ?? "GET",
+    method,
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal: init.signal, // 画面を離れたら通信を中断する（溜めない）
