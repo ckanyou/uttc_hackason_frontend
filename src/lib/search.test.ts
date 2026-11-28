@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromIntent, parseSearch, toApiQuery } from "./search";
+import { fromIntent, isFiltered, parseSearch, toApiQuery } from "./search";
 
 const CAT = "01JD0000000000000000000001";
 
@@ -35,5 +35,17 @@ describe("fromIntent", () => {
       onSale: true,
     });
     expect(fromIntent({ query: "", categoryId: "../x", minPrice: 5000, maxPrice: 1000, onSale: false })).toEqual({ min: 5000 });
+  });
+});
+
+describe("自分の出品を除く・タブ", () => {
+  it("exclude は ID の形のときだけ付ける。view は API の条件にも絞り込みにも数えない", () => {
+    expect(toApiQuery({ q: "本" }, undefined, CAT)).toBe(`q=%E6%9C%AC&exclude=${CAT}`);
+    expect(toApiQuery({}, undefined, "' OR 1=1")).toBe("");
+    const p = parseSearch({ view: "mine" });
+    expect(p).toEqual({ view: "mine" });
+    expect(toApiQuery(p)).toBe("");
+    expect(isFiltered(p)).toBe(false);
+    expect(parseSearch({ view: "other" })).toEqual({});
   });
 });

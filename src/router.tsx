@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanst
 import { categoriesQuery, itemQuery, itemsQuery, queryClient, userQuery } from "./lib/queries";
 import { recordNavigation } from "./lib/perf";
 import { parseSearch, type SearchParams } from "./lib/search";
+import { getMyIdHint } from "./lib/myid";
 import { Header } from "./components/Header";
 
 /** マイページのタブ（購入履歴 / 出品履歴 / いいねした商品）。 */
@@ -35,7 +36,7 @@ const homeRoute = createRoute({
   loaderDeps: ({ search }) => parseSearch(search),
   // 絞り込みのリンクに触れた時点で、その条件の一覧も先読みされる
   loader: ({ deps }) => {
-    void queryClient.prefetchInfiniteQuery(itemsQuery(deps));
+    if (deps.view !== "mine") void queryClient.prefetchInfiniteQuery(itemsQuery(deps, getMyIdHint()));
     void queryClient.prefetchQuery(categoriesQuery);
   },
 }).lazy(() => import("./pages/HomePage").then((m) => m.Route));

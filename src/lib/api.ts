@@ -45,14 +45,13 @@ export interface User {
 }
 
 export interface Profile extends User {
-  ratings: { good: number; normal: number; bad: number };
+  comments: number; // 受け取った取引コメントの数
   sold: number;
   onSale: number;
 }
 
 export interface ReceivedReview {
   id: string;
-  rating: 1 | 2 | 3;
   comment: string;
   reviewerId: string;
   reviewerNickname: string;
@@ -118,7 +117,7 @@ export interface Review {
   transactionId: string;
   reviewerId: string;
   revieweeId: string;
-  rating: 1 | 2 | 3;
+  rating?: number; // 古いデータだけ
   comment: string;
   createdAt: string;
 }
@@ -357,8 +356,10 @@ export const api = {
     request<TransactionView>(`/api/v1/transactions/${encodeURIComponent(id)}`, { signal }),
   transactions: (role: "buying" | "selling", signal?: AbortSignal) =>
     request<{ transactions: TransactionSummary[] }>(`/api/v1/transactions?role=${role}`, { signal }).then((r) => r.transactions),
-  act: (id: string, action: "handover" | "cancel" | "review", review?: { rating: number; comment: string }) =>
-    request<Transaction>(`/api/v1/transactions/${encodeURIComponent(id)}/${action}`, { method: "POST", body: review }),
+  act: (id: string, action: "handover" | "cancel" | "complete") =>
+    request<Transaction>(`/api/v1/transactions/${encodeURIComponent(id)}/${action}`, { method: "POST" }),
+  commentTransaction: (id: string, comment: string) =>
+    request<Review>(`/api/v1/transactions/${encodeURIComponent(id)}/comment`, { method: "POST", body: { comment } }),
   transactionConversation: (id: string) =>
     request<Conversation>(`/api/v1/transactions/${encodeURIComponent(id)}/conversation`, { method: "POST" }),
   likeState: (id: string, signal?: AbortSignal) =>

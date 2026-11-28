@@ -8,8 +8,6 @@ import { useMe } from "../lib/useAuth";
 
 export const Route = createLazyRoute("/users/$id")({ component: UserPage });
 
-const ratingLabel = { 3: "良い", 2: "普通", 1: "残念" } as const;
-
 function UserPage() {
   const { id } = Route.useParams();
   const { me } = useMe();
@@ -23,7 +21,6 @@ function UserPage() {
   }
   if (!p.data) return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
   const u = p.data;
-  const total = u.ratings.good + u.ratings.normal + u.ratings.bad;
 
   return (
     <div>
@@ -32,7 +29,7 @@ function UserPage() {
         <div>
           <h1>{u.nickname}</h1>
           <p className="muted">
-            評価 {total}件（良い {u.ratings.good}・普通 {u.ratings.normal}・残念 {u.ratings.bad}）・取引完了 {u.sold}件・出品中 {u.onSale}件
+            取引コメント {u.comments}件・取引完了 {u.sold}件・出品中 {u.onSale}件
           </p>
           {me.data?.id === u.id && (
             <Link to="/login" className="muted">
@@ -55,14 +52,13 @@ function UserPage() {
         </ul>
       )}
 
-      <h2>受け取った評価</h2>
-      {reviews.data?.length === 0 && <p className="muted">まだ評価はありません。</p>}
+      <h2>取引コメント</h2>
+      {reviews.data?.length === 0 && <p className="muted">まだ取引コメントはありません。</p>}
       {reviews.data && reviews.data.length > 0 && (
         <ul className="comment-list">
           {reviews.data.map((r) => (
             <li key={r.id}>
               <span className="muted">
-                <strong>{ratingLabel[r.rating]}</strong>・
                 <Link to="/users/$id" params={{ id: r.reviewerId }}>{r.reviewerNickname}</Link> さん（{r.as === "seller" ? "出品者" : "購入者"}として）・「{r.itemTitle}」
               </span>
               {r.comment && <p>{r.comment}</p>}
