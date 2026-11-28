@@ -16,9 +16,10 @@ let init: Promise<() => Promise<string>> | null = null;
 function load(): Promise<() => Promise<string>> {
   init ??= (async () => {
     const [{ app }, ac] = await Promise.all([import("./firebase-app"), import("@firebase/app-check")]);
-    // 既定は reCAPTCHA v3（無料）。VITE_APPCHECK_PROVIDER=enterprise なら reCAPTCHA Enterprise（月1万回まで無料）
+    // 既定は reCAPTCHA Enterprise（Google Cloud のキー。月1万回まで無料）。新しい v3（クラシック）のキーは
+    // 2024年から作れないため。古い v3 のキーを使うときだけ VITE_APPCHECK_PROVIDER=v3
     const provider =
-      env.VITE_APPCHECK_PROVIDER === "enterprise" ? new ac.ReCaptchaEnterpriseProvider(siteKey!) : new ac.ReCaptchaV3Provider(siteKey!);
+      env.VITE_APPCHECK_PROVIDER === "v3" ? new ac.ReCaptchaV3Provider(siteKey!) : new ac.ReCaptchaEnterpriseProvider(siteKey!);
     const inst = ac.initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
     return async () => (await ac.getToken(inst, false)).token;
   })();
