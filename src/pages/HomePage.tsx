@@ -181,7 +181,7 @@ function SearchBox({ initial, onSearch, onAI }: { initial: string; onSearch: (q:
       <input
         type="search"
         aria-label="商品を検索"
-        placeholder="商品名で検索、または「1000円以下の統計の教科書」"
+        placeholder="商品名で検索、または「3000円以下のワイヤレスイヤホン」"
         value={text}
         maxLength={100}
         enterKeyHint="search"

@@ -18,6 +18,15 @@ export interface Suggestion {
   priceReason: string;
 }
 
+/** ほかのサイトでの相場（Google 検索で調べた結果）。sources は根拠にしたページ。 */
+export interface MarketPrice {
+  low: number;
+  high: number;
+  price: number;
+  reason: string;
+  sources: { title: string; url: string }[];
+}
+
 export type SSEEvent = { event: string; data: string };
 
 /** SSE のバイト列を少しずつ受け取り、完成したイベントだけを返す（途中の分は内部に残す）。 */
@@ -111,6 +120,7 @@ export async function streamDescription(
   onText: (chunk: string) => void,
   signal: AbortSignal,
   onSuggestion?: (s: Suggestion) => void,
+  onMarket?: (m: MarketPrice) => void,
 ): Promise<StreamStats> {
   const { firstMs, totalMs } = await streamSSE(
     "/api/v1/ai/item-description",
@@ -119,6 +129,7 @@ export async function streamDescription(
     signal,
     (event, data) => {
       if (event === "attributes") onSuggestion?.(JSON.parse(data) as Suggestion);
+      if (event === "market") onMarket?.(JSON.parse(data) as MarketPrice);
     },
   );
   return { firstMs, totalMs };

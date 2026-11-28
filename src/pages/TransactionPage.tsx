@@ -5,7 +5,7 @@ import { api, ApiError, type TransactionView } from "../lib/api";
 import { transactionQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
-import { paymentLabel } from "../lib/labels";
+import { formatPostal, methodLabel, paymentLabel } from "../lib/labels";
 import { actionsFor, canComment, guidance, statusLabel, stepIndex, STEPS } from "../lib/transaction";
 
 export const Route = createLazyRoute("/transactions/$id")({ component: TransactionPage });
@@ -47,7 +47,7 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
       void qc.invalidateQueries({ queryKey: ["items"] });
     },
     onError: (e) => {
-      // 相手が先に操作していた（キャンセルと受け渡しが同時など）→ 最新の状態を見せる
+      // 相手が先に操作していた（キャンセルと発送が同時など）→ 最新の状態を見せる
       if (e instanceof ApiError && e.status === 409) void qc.invalidateQueries({ queryKey: ["transaction", id] });
       setError(e instanceof ApiError && e.status === 409 ? "状態が変わっていました。最新の状態を表示します。" : "操作できませんでした。");
     },
@@ -94,23 +94,50 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
         {guidance(tx.status, v.role)}
       </p>
 
-      {(tx.paymentMethod || tx.deliveryPlace) && (
+      {(tx.paymentMethod || tx.deliveryPlace || tx.shippingMethod) && (
         <dl className="tx-terms">
           <dt>支払方法</dt>
           <dd>{paymentLabel[tx.paymentMethod ?? ""] ?? "未設定"}</dd>
-          <dt>受け取り場所</dt>
-          <dd>{tx.deliveryPlace || "未設定（メッセージで相談）"}</dd>
+          {tx.shippingMethod && (
+            <>
+              <dt>配送の方法</dt>
+              <dd>{methodLabel[tx.shippingMethod]}</dd>
+            </>
+          )}
+          {tx.shippingAddress ? (
+            <>
+              <dt>配送先</dt>
+              <dd>
+                〒{formatPostal(tx.shippingAddress.postalCode)} {tx.shippingAddress.prefecture}
+                {tx.shippingAddress.address}
+                <br />
+                {tx.shippingAddress.name} 様
+              </dd>
+            </>
+          ) : tx.addressHidden ? (
+            <>
+              <dt>配送先</dt>
+              <dd>匿名配送のため表示されません（配送業者の窓口・コンビニで発送用の伝票を発行して送ります）</dd>
+            </>
+          ) : (
+            tx.deliveryPlace && (
+              <>
+                <dt>受け取り場所</dt>
+                <dd>{tx.deliveryPlace}</dd>
+              </>
+            )
+          )}
         </dl>
       )}
 
       {acts.includes("handover") && (
         <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ action: "handover" })}>
-          受け渡し完了
+          発送しました
         </button>
       )}
       {acts.includes("complete") && (
         <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ action: "complete" })}>
-          受け取り完了
+          {v.role === "buyer" ? "受け取りました" : "取引を完了する"}
         </button>
       )}
 

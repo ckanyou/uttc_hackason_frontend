@@ -1,51 +1,59 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createLazyRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { api, ApiError, type PaymentMethod } from "../lib/api";
+import { api, ApiError, type PaymentMethod, type ShippingAddress } from "../lib/api";
 import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
-import { PAYMENTS, PLACE_SUGGESTIONS } from "../lib/labels";
+import { daysLabel, methodLabel, payerLabel, PAYMENTS, PREFECTURES } from "../lib/labels";
+import { addressErrors, type AddressErrors } from "../lib/address";
 
 export const Route = createLazyRoute("/items/$id/purchase")({ component: PurchasePage });
 
-const LAST_KEY = "lastPurchase"; // 前回の選択（次の購入で最初から選んでおく。この端末の中だけ）
-const MAX_PLACE = 100;
+const LAST_KEY = "lastPayment"; // 前回の支払方法（この端末の中だけ。住所は端末に残さず、サーバーの前回の取引から入れる）
+const EMPTY: ShippingAddress = { name: "", postalCode: "", prefecture: "", address: "" };
 
-function loadLast(): { paymentMethod?: PaymentMethod; deliveryPlace?: string } {
+function loadLastPayment(): PaymentMethod | "" {
   try {
-    return JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}") as { paymentMethod?: PaymentMethod; deliveryPlace?: string };
+    const v = localStorage.getItem(LAST_KEY) ?? "";
+    return PAYMENTS.some((p) => p.value === v) ? (v as PaymentMethod) : "";
   } catch {
-    return {};
+    return "";
   }
 }
 
-/** 購入の確認画面。支払方法と受け取り場所を選んでから確定する。 */
+/** 購入の確認画面。支払方法と配送先を入れてから確定する（一般的なフリマアプリと同じ流れ）。 */
 function PurchasePage() {
   const { id } = Route.useParams();
   const { auth, me } = useMe();
   const navigate = useNavigate();
   const q = useQuery({ ...itemQuery(id), placeholderData: () => itemPlaceholder(id) });
-  const [last] = useState(loadLast);
-  const [payment, setPayment] = useState<PaymentMethod | "">(last.paymentMethod ?? "");
-  const [place, setPlace] = useState(last.deliveryPlace ?? "");
+  const last = useQuery({ queryKey: ["myAddress"], queryFn: ({ signal }) => api.myAddress(signal), enabled: !!me.data, staleTime: 60_000 });
+  const [payment, setPayment] = useState<PaymentMethod | "">(loadLastPayment);
+  const [addr, setAddr] = useState<ShippingAddress>(EMPTY);
+  const [edited, setEdited] = useState(false);
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 前回の配送先が届いたら、まだ何も入力していなければ入れておく
+  useEffect(() => {
+    if (last.data && !edited) setAddr(last.data);
+  }, [last.data, edited]);
+
   const buy = useMutation({
-    mutationFn: () => api.purchase(id, { paymentMethod: payment as PaymentMethod, deliveryPlace: place.trim() }),
+    mutationFn: () => api.purchase(id, { paymentMethod: payment as PaymentMethod, shippingAddress: addr }),
     onSuccess: (tx) => {
       try {
-        localStorage.setItem(LAST_KEY, JSON.stringify({ paymentMethod: payment, deliveryPlace: place.trim() }));
+        localStorage.setItem(LAST_KEY, payment);
       } catch {
         /* 保存できなくても購入はできている */
       }
-      for (const k of ["item", "items", "transactions", "badges", "myItems"]) void queryClient.invalidateQueries({ queryKey: [k] });
+      for (const k of ["item", "items", "transactions", "badges", "myItems", "myAddress"]) void queryClient.invalidateQueries({ queryKey: [k] });
       void navigate({ to: "/transactions/$id", params: { id: tx.id }, replace: true });
     },
     onError: (e) => {
       const msg: Record<number, string> = {
-        400: "支払方法と受け取り場所を確かめてください。",
+        400: "支払方法と配送先を確かめてください。",
         403: "自分の商品は購入できません。",
         409: "この商品はすでに売れました。",
       };
@@ -62,13 +70,19 @@ function PurchasePage() {
   if (it.sellerId && it.sellerId === me.data.id) return <p className="err">自分の商品は購入できません。</p>;
   const onSale = it.status === "on_sale";
   const img = safeImageUrl(it.thumbnail ?? it.images?.[0] ?? "");
-  const placeError = !place.trim() ? "受け取り場所を入力してください" : place.trim().length > MAX_PLACE ? "100文字以内で入力してください" : null;
+  const errs: AddressErrors = addressErrors(addr);
   const paymentError = payment ? null : "支払方法を選んでください";
+  const anonymous = it.shippingMethod === "anonymous";
+  const set = (k: keyof ShippingAddress) => (e: { target: { value: string } }) => {
+    setEdited(true);
+    setAddr((a) => ({ ...a, [k]: e.target.value }));
+  };
+  const show = (k: keyof AddressErrors) => touched && errs[k] && <span className="err-inline">{errs[k]}</span>;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    if (!placeError && !paymentError && onSale && !buy.isPending) buy.mutate();
+    if (Object.keys(errs).length === 0 && !paymentError && onSale && !buy.isPending) buy.mutate();
   };
 
   return (
@@ -79,9 +93,25 @@ function PurchasePage() {
         <span>
           <strong>{it.title}</strong>
           <br />
-          <span className="price">{formatPrice(it.price)}</span>
+          <span className="price">{formatPrice(it.price)}</span> <span className="muted">{payerLabel[it.shippingPayer ?? "seller"]}</span>
         </span>
       </Link>
+
+      <dl className="tx-terms">
+        <dt>配送の方法</dt>
+        <dd>{methodLabel[it.shippingMethod ?? "undecided"]}</dd>
+        <dt>発送までの日数</dt>
+        <dd>
+          {daysLabel[it.shipDays ?? "2-3"]}
+          {it.shipFrom && `（${it.shipFrom}から）`}
+        </dd>
+        {it.shippingPayer === "buyer" && (
+          <>
+            <dt>送料</dt>
+            <dd>受け取りのときに配送業者へ支払います（着払い）</dd>
+          </>
+        )}
+      </dl>
 
       <fieldset>
         <legend>支払方法</legend>
@@ -98,23 +128,55 @@ function PurchasePage() {
         {touched && paymentError && <span className="err-inline">{paymentError}</span>}
       </fieldset>
 
-      <label htmlFor="place">受け取り場所</label>
-      <div className="chips" role="group" aria-label="受け取り場所の候補">
-        {PLACE_SUGGESTIONS.map((s) => (
-          <button key={s} type="button" className="chip" aria-pressed={place === s} onClick={() => setPlace(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
-      <input id="place" value={place} maxLength={MAX_PLACE} placeholder="例: 駒場キャンパス 正門前（日時はメッセージで相談）" onChange={(e) => setPlace(e.target.value)} />
-      <span className="muted">学内の人目のある場所がおすすめです。自宅の住所は書かないでください。</span>
-      {touched && placeError && <span className="err-inline">{placeError}</span>}
+      <fieldset>
+        <legend>配送先</legend>
+        <span className="muted">
+          {anonymous ? "匿名配送なので、出品者には氏名・住所は表示されません。" : "氏名・住所は、発送のために出品者にだけ表示されます。"}
+          {last.data && !edited && " 前回の配送先を入れています。"}
+        </span>
+        <label htmlFor="ship-name">お名前</label>
+        <input id="ship-name" autoComplete="name" value={addr.name} maxLength={50} placeholder="例: 山田 太郎" onChange={set("name")} />
+        {show("name")}
+        <div className="row2">
+          <div>
+            <label htmlFor="ship-postal">郵便番号</label>
+            <input
+              id="ship-postal"
+              autoComplete="postal-code"
+              inputMode="numeric"
+              value={addr.postalCode}
+              maxLength={8}
+              placeholder="例: 123-4567"
+              onChange={set("postalCode")}
+            />
+            {show("postalCode")}
+          </div>
+          <div>
+            <label htmlFor="ship-pref">都道府県</label>
+            <select id="ship-pref" autoComplete="address-level1" value={addr.prefecture} onChange={set("prefecture")}>
+              <option value="">選んでください</option>
+              {PREFECTURES.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+            {show("prefecture")}
+          </div>
+        </div>
+        <label htmlFor="ship-address">市区町村・番地・建物名</label>
+        <input
+          id="ship-address"
+          autoComplete="street-address"
+          value={addr.address}
+          maxLength={150}
+          placeholder="例: 千代田区千代田1-1 〇〇マンション101"
+          onChange={set("address")}
+        />
+        {show("address")}
+      </fieldset>
 
-      <p className="muted">
-        このアプリでは支払いをしません。受け渡しのときに、選んだ方法で出品者に {formatPrice(it.price)} を支払ってください。
-      </p>
+      <p className="muted">このアプリはデモのため、実際の支払いは行われません（選んだ支払方法を記録するだけです）。</p>
       <button className="btn" disabled={!onSale || buy.isPending}>
-        {!onSale ? "売り切れました" : buy.isPending ? "処理中…" : `${formatPrice(it.price)} で購入を確定する`}
+        {!onSale ? "売り切れました" : buy.isPending ? "処理中…" : `${formatPrice(it.price)} で購入する`}
       </button>
       {error && (
         <p role="alert" className="err">

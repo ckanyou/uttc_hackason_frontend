@@ -3,7 +3,7 @@ import { createLazyRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
 import { useMe } from "../lib/useAuth";
-import { conditionLabel } from "../lib/labels";
+import { conditionLabel, daysLabel, methodLabel, payerLabel } from "../lib/labels";
 import { AskAI } from "../components/AskAI";
 import { LikeButton } from "../components/LikeButton";
 import { Comments } from "../components/Comments";
@@ -42,10 +42,26 @@ function ItemPage() {
       <div>
         <h1>{it.title}</h1>
         <p className="price" style={{ fontSize: 24 }}>
-          {formatPrice(it.price)} <LikeButton itemId={id} uid={auth.status === "in" && me.data ? auth.uid : ""} count={it.likeCount} />
+          {formatPrice(it.price)} {it.shippingPayer && <span className="muted ship-note">{payerLabel[it.shippingPayer]}</span>}{" "}
+          <LikeButton itemId={id} uid={auth.status === "in" && me.data ? auth.uid : ""} count={it.likeCount} />
         </p>
         {/* 詳細が届くまでは一覧の情報だけで描画し、届いたら説明などが追加される */}
-        {it.condition && <p className="muted">商品の状態: {conditionLabel[it.condition] ?? it.condition}</p>}
+        {it.condition && (
+          <dl className="tx-terms item-spec">
+            <dt>商品の状態</dt>
+            <dd>{conditionLabel[it.condition] ?? it.condition}</dd>
+            {it.shippingMethod && (
+              <>
+                <dt>配送の方法</dt>
+                <dd>{methodLabel[it.shippingMethod]}</dd>
+                <dt>発送元の地域</dt>
+                <dd>{it.shipFrom || "未設定"}</dd>
+                <dt>発送までの日数</dt>
+                <dd>{daysLabel[it.shipDays ?? "2-3"]}</dd>
+              </>
+            )}
+          </dl>
+        )}
         {it.sellerId && <SellerLink id={it.sellerId} />}
         {it.description && <p style={{ whiteSpace: "pre-wrap" }}>{it.description}</p>}
         <div style={{ margin: "24px 0" }}>

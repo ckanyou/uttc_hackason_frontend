@@ -12,7 +12,7 @@ export interface ItemSummary {
   createdAt: string;
 }
 
-export interface Item {
+export type Item = {
   id: string;
   sellerId: string;
   categoryId: string;
@@ -27,6 +27,24 @@ export interface Item {
   thumbnail?: string;
   createdAt: string;
   updatedAt: string;
+} & Shipping;
+
+/** 配送の取り決め（出品者が出品のときに決める）。以前の商品はサーバーが既定値で返す。 */
+export type ShippingPayer = "seller" | "buyer";
+export type ShippingMethod = "anonymous" | "post" | "courier" | "undecided";
+export type ShipDays = "1-2" | "2-3" | "4-7";
+export interface Shipping {
+  shippingPayer?: ShippingPayer;
+  shippingMethod?: ShippingMethod;
+  shipFrom?: string;
+  shipDays?: ShipDays;
+}
+
+export interface ShippingAddress {
+  name: string;
+  postalCode: string;
+  prefecture: string;
+  address: string;
 }
 
 export interface Category {
@@ -70,6 +88,10 @@ export interface NewItem {
   condition: Condition;
   images: string[];
   thumbnail?: string;
+  shippingPayer: ShippingPayer;
+  shippingMethod: ShippingMethod;
+  shipFrom: string;
+  shipDays: ShipDays;
 }
 
 export interface ConversationSummary {
@@ -160,7 +182,7 @@ export interface Comment {
   createdAt: string;
 }
 
-export type NotificationType = "like" | "comment" | "purchase" | "review" | "cancel";
+export type NotificationType = "like" | "comment" | "purchase" | "review" | "cancel" | "shipped" | "received";
 
 export interface Notification {
   id: string;
@@ -201,11 +223,12 @@ export interface ItemsPage {
   nextCursor?: string;
 }
 
-export type PaymentMethod = "cash" | "app" | "bank";
+/** cash・app は以前の画面（手渡し）の値。表示のためだけに残す */
+export type PaymentMethod = "card" | "convenience" | "carrier" | "bank" | "cash" | "app";
 
 export interface PurchaseInput {
   paymentMethod: PaymentMethod;
-  deliveryPlace: string;
+  shippingAddress: ShippingAddress;
 }
 
 export interface Transaction {
@@ -215,6 +238,11 @@ export interface Transaction {
   sellerId: string;
   price: number;
   paymentMethod?: PaymentMethod | "";
+  shippingMethod?: ShippingMethod | "";
+  /** 配送先。匿名配送では出品者には返らない（addressHidden） */
+  shippingAddress?: ShippingAddress;
+  addressHidden?: boolean;
+  /** 以前の画面（手渡し）の受け取り場所 */
   deliveryPlace?: string;
   status: "paid" | "handed_over" | "buyer_reviewed" | "completed" | "canceled";
 }
@@ -378,6 +406,9 @@ export const api = {
   aiSearch: (text: string, signal?: AbortSignal) => request<SearchIntent>("/api/v1/ai/search", { method: "POST", body: { text }, signal }),
   checkItem: (body: { title: string; description: string; categoryId: string; price: number }, signal?: AbortSignal) =>
     request<ItemCheck>("/api/v1/ai/item-check", { method: "POST", body, signal }),
+  /** 最後に使った配送先（購入画面に最初から入れておく）。まだ無ければ null */
+  myAddress: (signal?: AbortSignal) =>
+    request<{ address: ShippingAddress | null }>("/api/v1/users/me/address", { signal }).then((r) => r.address),
   purchase: (id: string, body: PurchaseInput) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST", body }),
 };

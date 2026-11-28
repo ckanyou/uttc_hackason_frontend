@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { charCount, parsePrice, toNewItem, validateSell, type SellForm } from "./sell";
 import { fitWithin } from "./image";
 import { safeNext } from "./useAuth";
+import { addressErrors, normalizePostal } from "./address";
 
 const ok: SellForm = {
   title: "線形代数の教科書",
@@ -10,6 +11,10 @@ const ok: SellForm = {
   condition: "good",
   price: "1500",
   images: ["https://firebasestorage.googleapis.com/v0/b/x/o/a.webp"],
+  shippingPayer: "seller",
+  shippingMethod: "anonymous",
+  shipFrom: "東京都",
+  shipDays: "2-3",
 };
 
 describe("validateSell", () => {
@@ -29,6 +34,9 @@ describe("validateSell", () => {
     expect(validateSell({ ...ok, images: Array(5).fill(ok.images[0]) }).images).toBeDefined();
     expect(validateSell({ ...ok, condition: "" }).condition).toBeDefined();
     expect(validateSell({ ...ok, categoryId: "" }).categoryId).toBeDefined();
+    // 匿名配送は着払いにできない（バックエンドの Shipping.Normalize と同じ）
+    expect(validateSell({ ...ok, shippingPayer: "buyer" }).shippingMethod).toBeDefined();
+    expect(validateSell({ ...ok, shippingPayer: "buyer", shippingMethod: "courier" }).shippingMethod).toBeUndefined();
   });
 
   it("絵文字は1文字として数える（バックエンドの utf8.RuneCount と同じ）", () => {
@@ -73,5 +81,17 @@ describe("safeNext", () => {
     for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", undefined, 1]) {
       expect(safeNext(bad)).toBe("/");
     }
+  });
+});
+
+describe("address", () => {
+  it("郵便番号は全角やハイフンを受け付け、桁違いは弾く", () => {
+    expect(normalizePostal("１２３-4567")).toBe("1234567");
+    expect(normalizePostal("123a567")).toBe("");
+  });
+  it("配送先の必須項目", () => {
+    expect(addressErrors({ name: "山田", postalCode: "100-0001", prefecture: "東京都", address: "千代田区1-1" })).toEqual({});
+    const e = addressErrors({ name: " ", postalCode: "12", prefecture: "東京", address: "" });
+    expect(Object.keys(e).sort()).toEqual(["address", "name", "postalCode", "prefecture"]);
   });
 });
