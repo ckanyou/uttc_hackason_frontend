@@ -32,12 +32,9 @@ export type Item = {
 /** 配送の取り決め（出品者が出品のときに決める）。以前の商品はサーバーが既定値で返す。 */
 export type ShippingPayer = "seller" | "buyer";
 export type ShippingMethod = "anonymous" | "post" | "courier" | "undecided";
-export type ShipDays = "1-2" | "2-3" | "4-7";
 export interface Shipping {
   shippingPayer?: ShippingPayer;
   shippingMethod?: ShippingMethod;
-  shipFrom?: string;
-  shipDays?: ShipDays;
 }
 
 export interface ShippingAddress {
@@ -90,8 +87,6 @@ export interface NewItem {
   thumbnail?: string;
   shippingPayer: ShippingPayer;
   shippingMethod: ShippingMethod;
-  shipFrom: string;
-  shipDays: ShipDays;
 }
 
 /** 値下げ交渉の提案。action は買い手なら propose / wait、売り手なら accept / counter / decline / wait */

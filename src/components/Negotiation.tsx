@@ -38,7 +38,6 @@ export function Negotiation({ convId, item, isSeller, onDraft }: { convId: strin
         categoryId: item.categoryId, title: item.title, description: item.description, price,
         condition: item.condition as never, images: item.images, thumbnail: item.thumbnail ?? "",
         shippingPayer: item.shippingPayer ?? "seller", shippingMethod: item.shippingMethod ?? "undecided",
-        shipFrom: item.shipFrom ?? "", shipDays: item.shipDays ?? "2-3",
       }),
     onSuccess: (it) => {
       qc.setQueryData(["item", it.id], it);

@@ -1,6 +1,6 @@
 // 出品フォームの入力チェック。バックエンド（internal/domain/item.go）と同じ条件にして、
 // 送信する前に画面で気づけるようにする（最終的な判定はバックエンドが行う）。
-import type { Condition, NewItem, ShipDays, ShippingMethod, ShippingPayer } from "./api";
+import type { Condition, NewItem, ShippingMethod, ShippingPayer } from "./api";
 
 export const LIMITS = {
   minPrice: 300,
@@ -20,8 +20,6 @@ export interface SellForm {
   thumbnail?: string; // 1枚目の一覧用の小さい画像（あれば）
   shippingPayer: ShippingPayer;
   shippingMethod: ShippingMethod;
-  shipFrom: string;
-  shipDays: ShipDays;
 }
 
 export type SellErrors = Partial<Record<keyof SellForm, string>>;
@@ -64,7 +62,5 @@ export function toNewItem(f: SellForm): NewItem {
     thumbnail: f.thumbnail ?? "",
     shippingPayer: f.shippingPayer,
     shippingMethod: f.shippingMethod,
-    shipFrom: f.shipFrom,
-    shipDays: f.shipDays,
   };
 }

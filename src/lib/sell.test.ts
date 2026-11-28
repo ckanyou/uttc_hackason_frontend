@@ -13,8 +13,6 @@ const ok: SellForm = {
   images: ["https://firebasestorage.googleapis.com/v0/b/x/o/a.webp"],
   shippingPayer: "seller",
   shippingMethod: "anonymous",
-  shipFrom: "東京都",
-  shipDays: "2-3",
 };
 
 describe("validateSell", () => {

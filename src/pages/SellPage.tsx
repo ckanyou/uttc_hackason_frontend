@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Condition, type Item, type ItemCheck, type ShipDays, type ShippingMethod, type ShippingPayer } from "../lib/api";
+import { api, ApiError, type Condition, type Item, type ItemCheck, type ShippingMethod, type ShippingPayer } from "../lib/api";
 import { categoriesQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
-import { CONDITIONS, DAYS, METHODS, PAYERS, PREFECTURES } from "../lib/labels";
+import { CONDITIONS, METHODS, PAYERS } from "../lib/labels";
 import { charCount, LIMITS, toNewItem, validateSell, type SellErrors, type SellForm } from "../lib/sell";
 import { formatPrice } from "../lib/format";
 import { AIError, aiErrorMessage, streamDescription, type MarketPrice, type StreamStats, type Suggestion } from "../lib/ai";
@@ -43,11 +43,9 @@ export function SellFormView({ initial }: { initial?: Item }) {
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
   const [condition, setCondition] = useState<Condition | "">((initial?.condition as Condition | undefined) ?? "");
   const [price, setPrice] = useState(initial ? String(initial.price) : "");
-  // 配送の取り決め（一般的なフリマアプリと同じ。新しい出品の既定は送料込み・匿名配送・2〜3日）
+  // 配送の取り決め（新しい出品の既定は送料込み・匿名配送）
   const [shippingPayer, setPayer] = useState<ShippingPayer>(initial?.shippingPayer ?? "seller");
   const [shippingMethod, setMethod] = useState<ShippingMethod>(initial?.shippingMethod ?? (initial ? "undecided" : "anonymous"));
-  const [shipFrom, setShipFrom] = useState(initial?.shipFrom ?? "");
-  const [shipDays, setShipDays] = useState<ShipDays>(initial?.shipDays ?? "2-3");
   // ほかのサイトの相場。届いたら価格の提案はこちらを優先する（このアプリの中の似た商品より広く参考にできる）
   const [market, setMarket] = useState<MarketPrice | null>(null);
   const marketRef = useRef<MarketPrice | null>(null);
@@ -88,7 +86,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
   }, []);
 
   const form: SellForm = {
-    title, description, categoryId, condition, price, shippingPayer, shippingMethod, shipFrom, shipDays,
+    title, description, categoryId, condition, price, shippingPayer, shippingMethod,
     images: slots.filter((s) => s.status === "done").map((s) => s.url!),
     thumbnail: slots.find((s) => s.status === "done")?.thumb,
   };
@@ -492,27 +490,6 @@ export function SellFormView({ initial }: { initial?: Item }) {
         </select>
         <span className="muted">{METHODS.find((m) => m.value === shippingMethod)?.note}</span>
         {show("shippingMethod")}
-        <div className="row2">
-          <div>
-            <label htmlFor="from">発送元の地域</label>
-            <select id="from" value={shipFrom} onChange={(e) => setShipFrom(e.target.value)}>
-              <option value="">選んでください（任意）</option>
-              {PREFECTURES.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="days">発送までの日数</label>
-            <select id="days" value={shipDays} onChange={(e) => setShipDays(e.target.value as ShipDays)}>
-              {DAYS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
       </fieldset>
 
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>

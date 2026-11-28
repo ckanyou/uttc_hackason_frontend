@@ -3,7 +3,7 @@ import { createLazyRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
 import { useMe } from "../lib/useAuth";
-import { conditionLabel, daysLabel, methodLabel, payerLabel } from "../lib/labels";
+import { conditionLabel, methodLabel, payerLabel } from "../lib/labels";
 import { AskAI } from "../components/AskAI";
 import { LikeButton } from "../components/LikeButton";
 import { Comments } from "../components/Comments";
@@ -54,10 +54,6 @@ function ItemPage() {
               <>
                 <dt>配送の方法</dt>
                 <dd>{methodLabel[it.shippingMethod]}</dd>
-                <dt>発送元の地域</dt>
-                <dd>{it.shipFrom || "未設定"}</dd>
-                <dt>発送までの日数</dt>
-                <dd>{daysLabel[it.shipDays ?? "2-3"]}</dd>
               </>
             )}
           </dl>
