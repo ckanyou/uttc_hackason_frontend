@@ -12,7 +12,8 @@
     "test": "vitest run",
     "size": "node scripts/size.mjs",
     "build:e2e": "VITE_API_BASE_URL=http://127.0.0.1:18080 vite build",
-    "test:roundtrip": "node e2e/roundtrip.mjs"
+    "test:roundtrip": "node e2e/roundtrip.mjs",
+    "compare": "node e2e/compare.mjs"
   },
   "dependencies": {
     "@firebase/app": "^0.16.7",
