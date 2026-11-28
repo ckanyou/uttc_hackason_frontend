@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { createLazyRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createLazyRoute, Link, Navigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { api, ApiError, type PaymentMethod, type ShippingAddress } from "../lib/api";
+import { api, ApiError, type PaymentMethod, type ShippingAddress, type Transaction } from "../lib/api";
 import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
@@ -26,7 +26,6 @@ function loadLastPayment(): PaymentMethod | "" {
 function PurchasePage() {
   const { id } = Route.useParams();
   const { auth, me } = useMe();
-  const navigate = useNavigate();
   const q = useQuery({ ...itemQuery(id), placeholderData: () => itemPlaceholder(id) });
   const last = useQuery({ queryKey: ["myAddress"], queryFn: ({ signal }) => api.myAddress(signal), enabled: !!me.data, staleTime: 60_000 });
   const [payment, setPayment] = useState<PaymentMethod | "">(loadLastPayment);
@@ -34,6 +33,8 @@ function PurchasePage() {
   const [edited, setEdited] = useState(false);
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 購入が済んだら、この画面のまま「完了」を見せる（発送・受け取りは取引画面の話なので、ここでは扱わない）
+  const [done, setDone] = useState<Transaction | null>(null);
 
   // 前回の配送先が届いたら、まだ何も入力していなければ入れておく
   useEffect(() => {
@@ -49,7 +50,8 @@ function PurchasePage() {
         /* 保存できなくても購入はできている */
       }
       for (const k of ["item", "items", "transactions", "badges", "myItems", "myAddress"]) void queryClient.invalidateQueries({ queryKey: [k] });
-      void navigate({ to: "/transactions/$id", params: { id: tx.id }, replace: true });
+      setDone(tx);
+      window.scrollTo(0, 0);
     },
     onError: (e) => {
       const msg: Record<number, string> = {
@@ -61,6 +63,7 @@ function PurchasePage() {
     },
   });
 
+  if (done) return <PurchaseDone title={q.data?.title ?? "商品"} price={done.price} />;
   if (auth.status === "out" || (auth.status === "in" && me.data === null)) {
     return <Navigate to="/login" search={{ next: `/items/${id}/purchase` }} replace />;
   }
@@ -184,5 +187,41 @@ function PurchasePage() {
         </p>
       )}
     </form>
+  );
+}
+
+// 完了の画面だけで使う見た目（初回の HTML に入れないよう、ここに置く）
+const doneMark = {
+  width: 64, height: 64, margin: "0 auto 12px", borderRadius: "50%",
+  background: "#16a34a", color: "#fff", fontSize: 36, lineHeight: "64px",
+} as const;
+
+/** 購入の完了。ここで購入の流れは終わりで、ほかの画面に移ってよいことをはっきり示す。 */
+function PurchaseDone({ title, price }: { title: string; price: number }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []); // 読み上げでも完了がすぐ分かるように
+  return (
+    <section role="status" aria-live="polite" style={{ textAlign: "center", padding: "32px 0" }}>
+      <div aria-hidden="true" style={doneMark}>
+        ✓
+      </div>
+      <h1 ref={heading} tabIndex={-1} style={{ outline: "none" }}>
+        購入が完了しました
+      </h1>
+      <p>
+        「{title}」を {formatPrice(price)} で購入しました。
+        <br />
+        手続きはこれで終わりです。この画面を離れても大丈夫です。
+      </p>
+      <p className="muted">発送されるとお知らせが届きます。取引の状況はマイページの購入履歴で確認できます。</p>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 320, margin: "24px auto 0" }}>
+        <Link to="/login" className="btn">
+          マイページ（購入履歴）へ
+        </Link>
+        <Link to="/" className="btn btn-sub">
+          さがすに戻る
+        </Link>
+      </div>
+    </section>
   );
 }
