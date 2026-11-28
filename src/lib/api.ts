@@ -23,6 +23,8 @@ export interface Item {
   status: ItemStatus;
   likeCount: number;
   images: string[];
+  /** 一覧用の小さい画像（無ければ一覧は images[0]） */
+  thumbnail?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -68,6 +70,7 @@ export interface NewItem {
   price: number;
   condition: Condition;
   images: string[];
+  thumbnail?: string;
 }
 
 export interface ConversationSummary {

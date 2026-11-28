@@ -18,6 +18,7 @@ interface Slot {
   preview: string; // この端末の中だけの blob: URL（表示用）
   status: "uploading" | "done" | "error";
   url?: string;
+  thumb?: string; // 一覧用の小さい画像（1枚目になったときに使う）
   error?: string;
 }
 
@@ -50,7 +51,10 @@ export function SellFormView({ initial }: { initial?: Item }) {
   current.current = { categoryId, condition, price };
   // 編集のときは、いまの画像を「送信済み」として並べる（もう一度アップロードしない）
   const [slots, setSlots] = useState<Slot[]>(() =>
-    (initial?.images ?? []).map((url) => ({ key: url, preview: url, status: "done" as const, url })),
+    (initial?.images ?? []).map((url, i) => ({
+      key: url, preview: url, status: "done" as const, url,
+      thumb: i === 0 ? initial?.thumbnail : undefined, // 並べ替えたら小さい画像は無し（一覧は元の画像を使う）
+    })),
   );
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -77,6 +81,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
   const form: SellForm = {
     title, description, categoryId, condition, price,
     images: slots.filter((s) => s.status === "done").map((s) => s.url!),
+    thumbnail: slots.find((s) => s.status === "done")?.thumb,
   };
   const errors: SellErrors = validateSell(form);
   const uploading = slots.some((s) => s.status === "uploading");
@@ -190,7 +195,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
     const files = Array.from(e.target.files ?? []).slice(0, LIMITS.maxImages - slots.length);
     e.target.value = ""; // 同じファイルをもう一度選べるようにする
     if (files.length === 0) return;
-    const { uploadItemImage } = await import("../lib/upload"); // 画像を選んだ人だけが読み込む
+    const { uploadItemImageWithThumb } = await import("../lib/upload"); // 画像を選んだ人だけが読み込む
     for (const file of files) {
       const key = crypto.randomUUID();
       const preview = URL.createObjectURL(file);
@@ -199,8 +204,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
       controllers.current.set(key, ctl);
       setSlots((ss) => [...ss, { key, preview, status: "uploading" }]);
       // 選んだ瞬間に並行してアップロードを始める
-      uploadItemImage(file, ctl.signal)
-        .then((url) => patchSlot(key, { status: "done", url }))
+      uploadItemImageWithThumb(file, ctl.signal)
+        .then(({ url, thumb }) => patchSlot(key, { status: "done", url, thumb }))
         .catch((err: unknown) => {
           if (ctl.signal.aborted) return;
           patchSlot(key, { status: "error", error: err instanceof Error && /[ぁ-ん]/.test(err.message) ? err.message : "アップロードに失敗しました" });
