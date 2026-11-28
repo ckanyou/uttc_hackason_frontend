@@ -17,6 +17,7 @@ export interface SellForm {
   condition: Condition | "";
   price: string; // 入力欄の文字列のまま持つ
   images: string[]; // アップロード済みの URL
+  thumbnail?: string; // 1枚目の一覧用の小さい画像（あれば）
 }
 
 export type SellErrors = Partial<Record<keyof SellForm, string>>;
@@ -55,5 +56,6 @@ export function toNewItem(f: SellForm): NewItem {
     condition: f.condition as Condition,
     price: parsePrice(f.price),
     images: f.images,
+    thumbnail: f.thumbnail ?? "",
   };
 }

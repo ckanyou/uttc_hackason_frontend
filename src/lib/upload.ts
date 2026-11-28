@@ -12,12 +12,30 @@ import { shrinkImage } from "./image";
 export async function uploadItemImage(file: File, signal?: AbortSignal, maxEdge?: number): Promise<string> {
   const blob = await shrinkImage(file, maxEdge);
   signal?.throwIfAborted();
+  return uploadBlob(blob, file.name, signal);
+}
 
+/** 一覧のカード用の小さい画像の長辺。カードは表示幅が最大 230px 前後なので、高解像度の画面（2倍）でも足りる大きさ。 */
+export const THUMB_EDGE = 480;
+
+/**
+ * 商品画像を、元の大きさ（長辺1280px）と一覧用の小さい画像（長辺480px）の2つにして並行して送る。
+ * 小さい画像は1枚数十KBで、一覧を開いたときの転送量を大きく減らす（11/28 の計測で初回 916KB の大半が画像だった）。
+ * 小さい画像だけ失敗しても出品はできる（一覧は元の画像を使う）。
+ */
+export async function uploadItemImageWithThumb(file: File, signal?: AbortSignal): Promise<{ url: string; thumb?: string }> {
+  const thumb = shrinkImage(file, THUMB_EDGE)
+    .then((b) => uploadBlob(b, `thumb-${file.name}`, signal))
+    .catch(() => undefined);
+  const url = await uploadItemImage(file, signal);
+  return { url, thumb: await thumb };
+}
+
+async function uploadBlob(blob: Blob, name: string, signal?: AbortSignal): Promise<string> {
   if (!firebaseEnabled) {
     // 開発モード: 置き場がないので、見た目確認用の固定画像を返す（メモリモードのバックエンドは https なら通す）
-    return `https://placehold.co/600x600.webp?text=${encodeURIComponent(file.name.slice(0, 12))}`;
+    return `https://placehold.co/600x600.webp?text=${encodeURIComponent(name.slice(0, 12))}`;
   }
-
   const fb = await loadFirebase();
   const uid = fb.currentUid();
   if (!uid) throw new Error("not signed in");
