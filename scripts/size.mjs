@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET_JS = Number(process.env.BUDGET_JS_KB ?? 110) * 1024; // 当面 110KB（目標 100KB）
+const BUDGET_JS = Number(process.env.BUDGET_JS_KB ?? 112) * 1024; // 当面 112KB（目標 100KB）。11/29 に日英切り替えと独自モデルの API で 110→112 に
 const BUDGET_HTML = 4 * 1024;
 
 const manifest = JSON.parse(readFileSync("dist/.vite/manifest.json", "utf8"));

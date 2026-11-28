@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { fromIntent, isFiltered, parseSearch, type SearchParams } from "../lib/search";
 import { ItemCard } from "../components/ItemCard";
 import { t } from "../lib/i18n";
+import { Recommendations } from "../components/Recommendations";
 
 export const Route = createLazyRoute("/")({ component: HomePage });
 const routeApi = getRouteApi("/");
@@ -104,6 +105,8 @@ function SearchView({ search }: { search: SearchParams }) {
       </nav>
 
       <Filters search={search} onChange={set} />
+
+      {!isFiltered(search) && <Recommendations />}
 
       <h1>{heading}</h1>
       {q.isPending ? (

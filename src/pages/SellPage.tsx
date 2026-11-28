@@ -11,6 +11,7 @@ import { AIError, aiErrorMessage, streamDescription, type MarketPrice, type Stre
 import { conditionLabel } from "../lib/labels";
 import { record } from "../lib/perf";
 import { t } from "../lib/i18n";
+import { SellEstimate } from "../components/SellEstimate";
 
 export const Route = createLazyRoute("/sell")({ component: SellPage });
 
@@ -467,6 +468,21 @@ export function SellFormView({ initial }: { initial?: Item }) {
           )}
         </div>
       )}
+
+      <SellEstimate
+        categoryId={categoryId}
+        condition={condition}
+        price={Number(price.normalize("NFKC").replace(/[,\s円¥]/g, "")) || 0}
+        shippingPayer={shippingPayer}
+        onPrice={(p) => {
+          setPrice(String(p));
+          setAIFilled((s) => {
+            const n = new Set(s);
+            n.delete("price"); // 自分で選んだ価格なので、AI の提案の印は外す
+            return n;
+          });
+        }}
+      />
 
       <fieldset className="ship">
         <legend>{t("配送について")}</legend>

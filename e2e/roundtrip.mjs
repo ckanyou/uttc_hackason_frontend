@@ -31,6 +31,14 @@ const api = http.createServer((req, res) => {
       ratings: { good: 3, normal: 1, bad: 0 }, sold: 4, onSale: 30 }));
   }
   if (/^\/api\/v1\/items\/[0-9A-Z]{26}\/comments$/.test(url.pathname)) return res.end('{"comments":[]}');
+  // さがすのおすすめと、商品ページの価格の確認（独自モデル）も本物と同じ形で返す
+  if (url.pathname === "/api/v1/recommendations") {
+    return res.end(JSON.stringify({ basis: "popular", items: items.slice(0, 8) }));
+  }
+  if (url.pathname === "/api/v1/ml/estimate") {
+    return res.end(JSON.stringify({ available: true, category: "Other", probability: 0.03, prior: 0.03, auc: 0.61,
+      curve: [], priceCheck: { anomaly: false, direction: "", tier: 1, tiers: 2, typicalJPY: [2000, 5000] } }));
+  }
   const m = url.pathname.match(/^\/api\/v1\/items\/([0-9A-Z]{26})$/);
   const it = m && items.find((x) => x.id === m[1]);
   if (it) {
