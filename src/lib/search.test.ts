@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSearch, toApiQuery } from "./search";
+import { fromIntent, parseSearch, toApiQuery } from "./search";
 
 const CAT = "01JD0000000000000000000001";
 
@@ -24,5 +24,16 @@ describe("toApiQuery", () => {
     expect(toApiQuery({ onSale: true, q: "本", category: CAT })).toBe(`q=%E6%9C%AC&category=${CAT}&onSale=1`);
     expect(toApiQuery({}, "CUR")).toBe("cursor=CUR");
     expect(toApiQuery({})).toBe("");
+  });
+});
+
+describe("fromIntent", () => {
+  it("AI の条件を URL の条件にする（範囲外・逆転・不正な ID は捨てる）", () => {
+    expect(fromIntent({ query: "統計 教科書", categoryId: "", minPrice: 0, maxPrice: 1000, onSale: true })).toEqual({
+      q: "統計 教科書",
+      max: 1000,
+      onSale: true,
+    });
+    expect(fromIntent({ query: "", categoryId: "../x", minPrice: 5000, maxPrice: 1000, onSale: false })).toEqual({ min: 5000 });
   });
 });

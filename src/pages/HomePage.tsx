@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createLazyRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { categoriesQuery, itemsQuery } from "../lib/queries";
-import { isFiltered, parseSearch, type SearchParams } from "../lib/search";
+import { api } from "../lib/api";
+import { fromIntent, isFiltered, parseSearch, type SearchParams } from "../lib/search";
 import { ItemCard } from "../components/ItemCard";
 
 export const Route = createLazyRoute("/")({ component: HomePage });
@@ -23,7 +24,12 @@ function HomePage() {
 
   return (
     <>
-      <SearchBox initial={search.q ?? ""} onSearch={(q) => set({ q: q || undefined })} />
+      <SearchBox
+        initial={search.q ?? ""}
+        onSearch={(q) => set({ q: q || undefined })}
+        // AI は文を「条件」に直すだけ。結果は条件付きの URL に移って、いつもの一覧で出す（戻る・共有が効く）
+        onAI={(p) => navigate({ search: clean(p) })}
+      />
 
       {/* カテゴリはリンクにしておくと、触れた時点でその一覧を先読みできる（router の preload） */}
       <nav className="chips" aria-label="カテゴリ">
@@ -85,22 +91,38 @@ function clean(p: SearchParams): SearchParams {
   return out;
 }
 
-function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: string) => void }) {
+function SearchBox({ initial, onSearch, onAI }: { initial: string; onSearch: (q: string) => void; onAI: (p: SearchParams) => void }) {
   const [text, setText] = useState(initial);
+  const [aiState, setAiState] = useState<"idle" | "running" | "fallback" | "error">("idle");
   useEffect(() => setText(initial), [initial]); // 戻る・進むで URL が変わったら入力欄も合わせる
+
+  const askAI = async () => {
+    const t = text.trim();
+    if (!t || aiState === "running") return;
+    setAiState("running");
+    try {
+      const intent = await api.aiSearch(t);
+      setAiState(intent.fallback ? "fallback" : "idle");
+      onAI(fromIntent(intent));
+    } catch {
+      setAiState("error");
+    }
+  };
+
   return (
     <form
       role="search"
       className="searchbox"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
+        setAiState("idle");
         onSearch(text.trim());
       }}
     >
       <input
         type="search"
         aria-label="商品を検索"
-        placeholder="商品名・説明で検索（例: 線形代数 教科書）"
+        placeholder="商品名で検索、または「1000円以下の統計の教科書」"
         value={text}
         maxLength={100}
         enterKeyHint="search"
@@ -109,6 +131,11 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
       <button className="btn" type="submit">
         検索
       </button>
+      <button className="btn btn-sub" type="button" onClick={() => void askAI()} disabled={!text.trim() || aiState === "running"}>
+        {aiState === "running" ? "読み取り中…" : "AI で探す"}
+      </button>
+      {aiState === "fallback" && <span className="muted" role="status">AI を使えなかったので、文をそのまま検索しました。</span>}
+      {aiState === "error" && <span className="err-inline" role="status">AI で探せませんでした。「検索」をお試しください。</span>}
     </form>
   );
 }

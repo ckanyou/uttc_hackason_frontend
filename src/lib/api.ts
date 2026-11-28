@@ -178,6 +178,22 @@ export interface Badges {
   notifications: number;
 }
 
+export interface SearchIntent {
+  query: string;
+  categoryId: string;
+  minPrice: number;
+  maxPrice: number;
+  onSale: boolean;
+  /** AI を使えず、文をそのまま検索語にした */
+  fallback?: boolean;
+}
+
+export interface ItemCheck {
+  level: "ok" | "caution" | "ng";
+  reasons: string[];
+  ai: boolean;
+}
+
 export interface ItemsPage {
   items: ItemSummary[];
   nextCursor?: string;
@@ -339,6 +355,9 @@ export const api = {
   notifications: (signal?: AbortSignal) =>
     request<{ notifications: Notification[] }>("/api/v1/notifications", { signal }).then((r) => r.notifications),
   readNotifications: () => request<void>("/api/v1/notifications/read", { method: "POST" }),
+  aiSearch: (text: string, signal?: AbortSignal) => request<SearchIntent>("/api/v1/ai/search", { method: "POST", body: { text }, signal }),
+  checkItem: (body: { title: string; description: string; categoryId: string; price: number }, signal?: AbortSignal) =>
+    request<ItemCheck>("/api/v1/ai/item-check", { method: "POST", body, signal }),
   purchase: (id: string) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST" }),
 };
