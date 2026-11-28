@@ -404,7 +404,11 @@ export const api = {
     request<{ notifications: Notification[] }>("/api/v1/notifications", { signal }).then((r) => r.notifications),
   readNotifications: () => request<void>("/api/v1/notifications/read", { method: "POST" }),
   aiSearch: (text: string, signal?: AbortSignal) => request<SearchIntent>("/api/v1/ai/search", { method: "POST", body: { text }, signal }),
-  checkItem: (body: { title: string; description: string; categoryId: string; price: number }, signal?: AbortSignal) =>
+  /** 出品前チェック。images（最初の2枚）があれば写真と説明・状態の食い違いも見る */
+  checkItem: (
+    body: { title: string; description: string; categoryId: string; condition: string; price: number; images: string[] },
+    signal?: AbortSignal,
+  ) =>
     request<ItemCheck>("/api/v1/ai/item-check", { method: "POST", body, signal }),
   /** 最後に使った配送先（購入画面に最初から入れておく）。まだ無ければ null */
   myAddress: (signal?: AbortSignal) =>
