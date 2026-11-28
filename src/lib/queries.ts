@@ -21,10 +21,10 @@ export const categoriesQuery = queryOptions({
 });
 
 /** 検索条件ごとの一覧。条件なし（トップ）もこれ。 */
-export const itemsQuery = (p: SearchParams = {}) =>
+export const itemsQuery = (p: SearchParams = {}, exclude?: string) =>
   infiniteQueryOptions({
-    queryKey: ["items", toApiQuery(p)],
-    queryFn: ({ pageParam, signal }) => api.items(toApiQuery(p, pageParam), signal),
+    queryKey: ["items", toApiQuery(p, undefined, exclude)],
+    queryFn: ({ pageParam, signal }) => api.items(toApiQuery(p, pageParam, exclude), signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: ItemsPage) => last.nextCursor,
     // 戻ってきたときに読み込むのは最大3ページ分だけにする（DOM とメモリを増やしすぎない）

@@ -10,6 +10,7 @@ import { isMyTurn, PurchaseHistory } from "../components/MyTransactions";
 import { SellingHistory } from "../components/MyItems";
 import { MyLikes } from "../components/MyLikes";
 import { transactionsQuery } from "../lib/queries";
+import { setMyIdHint } from "../lib/myid";
 import { ProfileForm } from "../components/ProfileForm";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
@@ -53,6 +54,7 @@ function LoginPage() {
           void logout().then(() => {
             qc.removeQueries({ queryKey: ["me"] }); // 共用 PC で次の人に情報を残さない
             qc.removeQueries({ queryKey: ["badges"] });
+            setMyIdHint(null);
             for (const k of ["notifications", "like", "likedItems"]) qc.removeQueries({ queryKey: [k] });
             return navigate({ to: "/" });
           })

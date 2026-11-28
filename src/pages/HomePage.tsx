@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createLazyRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { categoriesQuery, itemsQuery } from "../lib/queries";
+import { categoriesQuery, itemsQuery, myItemsQuery } from "../lib/queries";
+import { useMe } from "../lib/useAuth";
+import { getMyIdHint } from "../lib/myid";
 import { api } from "../lib/api";
 import { fromIntent, isFiltered, parseSearch, type SearchParams } from "../lib/search";
 import { ItemCard } from "../components/ItemCard";
@@ -11,9 +13,66 @@ const routeApi = getRouteApi("/");
 
 function HomePage() {
   const search = routeApi.useSearch({ select: parseSearch }); // router.tsx の注意を参照
+  const { auth } = useMe();
+  const signedIn = auth.status !== "out";
+  const mine = signedIn && search.view === "mine";
+  return (
+    <>
+      {signedIn && (
+        <div className="tabs" role="tablist" aria-label="さがす">
+          <Link to="/" search={{}} role="tab" aria-selected={!mine} className="tab">
+            さがす
+          </Link>
+          <Link to="/" search={{ view: "mine" }} role="tab" aria-selected={mine} className="tab">
+            自分の出品
+          </Link>
+        </div>
+      )}
+      {mine ? <MyListings /> : <SearchView search={search} />}
+    </>
+  );
+}
+
+/** 「自分の出品」タブ。出品中・取引中・売り切れを新しい順に（取り下げたものは出ない）。 */
+function MyListings() {
+  const { auth } = useMe();
+  const uid = auth.status === "in" ? auth.uid : "";
+  const q = useQuery({ ...myItemsQuery(uid), enabled: !!uid });
+  if (!q.data) {
+    if (q.isError) return <p className="err">自分の出品を読み込めませんでした。</p>;
+    return <div className="skel" aria-busy="true" aria-label="読み込み中" />;
+  }
+  return (
+    <>
+      <div className="mypage-head">
+        <h1>自分の出品（{q.data.length}）</h1>
+        <Link to="/sell" className="btn">
+          出品する
+        </Link>
+      </div>
+      {q.data.length === 0 ? (
+        <p className="muted">まだ出品していません。</p>
+      ) : (
+        <ul className="grid">
+          {q.data.map((it, i) => (
+            <li key={it.id}>
+              <ItemCard item={it} priority={i < 4} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** 「さがす」タブ。ほかの人の出品だけを出す（自分の出品は除く）。 */
+function SearchView({ search }: { search: SearchParams }) {
   const navigate = useNavigate({ from: "/" });
+  const { me } = useMe();
+  // 自分の ID は、登録情報が届く前でも端末の控えを使う（待たずに一覧を頼める）
+  const exclude = me.data?.id ?? getMyIdHint();
   // 条件を変えている間は前の結果を薄く出したまま待つ（画面が空白でちらつかない）
-  const q = useInfiniteQuery({ ...itemsQuery(search), placeholderData: keepPreviousData });
+  const q = useInfiniteQuery({ ...itemsQuery(search, exclude), placeholderData: keepPreviousData });
   const categories = useQuery(categoriesQuery);
   const set = (patch: Partial<SearchParams>) =>
     navigate({ search: (prev: SearchParams) => clean({ ...parseSearch(prev), ...patch }), replace: false });

@@ -165,18 +165,17 @@ function SellerControls({ id }: { id: string }) {
   );
 }
 
-/** 出品者の名前と評価。プロフィール画面へのリンク（触れた時点でプロフィールを先読み）。 */
+/** 出品者の名前と実績（取引完了・取引コメントの数）。プロフィール画面へのリンク（触れた時点でプロフィールを先読み）。 */
 function SellerLink({ id }: { id: string }) {
   const u = useQuery(userQuery(id));
   if (u.isError) return null; // 出品者が引けなくても商品は見られる
   if (!u.data) return <p className="muted">出品者: …</p>;
-  const r = u.data.ratings;
   return (
     <Link to="/users/$id" params={{ id }} className="seller">
       <Avatar url={u.data.avatarUrl} name={u.data.nickname} size={32} />
       <span>
         {u.data.nickname}
-        <span className="muted"> 良い {r.good}・普通 {r.normal}・残念 {r.bad}</span>
+        <span className="muted"> 取引完了 {u.data.sold}件・コメント {u.data.comments}件</span>
       </span>
     </Link>
   );

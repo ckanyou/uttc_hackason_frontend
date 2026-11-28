@@ -6,6 +6,8 @@ export interface SearchParams {
   min?: number;
   max?: number;
   onSale?: boolean;
+  /** トップのタブ。"mine" なら「自分の出品」（検索条件ではない） */
+  view?: "mine";
 }
 
 const ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
@@ -28,22 +30,25 @@ export function parseSearch(input: object): SearchParams {
   if (min) out.min = min;
   if (max && (!min || max >= min)) out.max = max;
   if (raw.onSale === true || raw.onSale === "1" || raw.onSale === 1) out.onSale = true;
+  if (raw.view === "mine") out.view = "mine";
   return out;
 }
 
 /** API のクエリ文字列。キャッシュのキーにもなるので、項目の順番を固定する。 */
-export function toApiQuery(p: SearchParams, cursor?: string): string {
+/** exclude は除く出品者（「さがす」で自分の出品を出さない）。ID の形でなければ付けない。 */
+export function toApiQuery(p: SearchParams, cursor?: string, exclude?: string): string {
   const qs = new URLSearchParams();
   if (p.q) qs.set("q", p.q);
   if (p.category) qs.set("category", p.category);
   if (p.min) qs.set("min", String(p.min));
   if (p.max) qs.set("max", String(p.max));
   if (p.onSale) qs.set("onSale", "1");
+  if (exclude && ID.test(exclude)) qs.set("exclude", exclude);
   if (cursor) qs.set("cursor", cursor);
   return qs.toString();
 }
 
-export const isFiltered = (p: SearchParams) => Object.keys(p).length > 0;
+export const isFiltered = (p: SearchParams) => Object.keys(p).some((k) => k !== "view");
 
 /** AI が読み取った条件を、URL の検索条件にする（範囲外の値は parseSearch が捨てる）。 */
 export function fromIntent(i: { query: string; categoryId: string; minPrice: number; maxPrice: number; onSale: boolean }): SearchParams {

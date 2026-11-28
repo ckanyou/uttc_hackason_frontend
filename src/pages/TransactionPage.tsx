@@ -6,7 +6,7 @@ import { transactionQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
 import { paymentLabel } from "../lib/labels";
-import { actionsFor, guidance, ratingLabel, statusLabel, stepIndex, STEPS } from "../lib/transaction";
+import { actionsFor, canComment, guidance, statusLabel, stepIndex, STEPS } from "../lib/transaction";
 
 export const Route = createLazyRoute("/transactions/$id")({ component: TransactionPage });
 
@@ -36,8 +36,7 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
   const current = stepIndex(tx.status);
 
   const act = useMutation({
-    mutationFn: (a: { action: "handover" | "cancel" | "review"; review?: { rating: number; comment: string } }) =>
-      api.act(id, a.action, a.review),
+    mutationFn: (a: { action: "handover" | "cancel" | "complete" }) => api.act(id, a.action),
     onSuccess: () => {
       setError(null);
       setConfirmCancel(false);
@@ -109,8 +108,10 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
           受け渡し完了
         </button>
       )}
-      {acts.includes("review") && (
-        <ReviewForm pending={act.isPending} onSubmit={(review) => act.mutate({ action: "review", review })} />
+      {acts.includes("complete") && (
+        <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ action: "complete" })}>
+          受け取り完了
+        </button>
       )}
 
       <p>
@@ -119,22 +120,25 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
         </button>
       </p>
 
-      {(received || given) && (
+      {canComment(tx.status) && (
         <section className="tx-reviews">
-          <h2>評価</h2>
-          {received && (
+          <h2>取引コメント</h2>
+          <p className="muted">お互いに1つずつ書けます。相手のプロフィールで誰でも読めます。</p>
+          {received ? (
             <p>
-              <span className="muted">あなたへの評価: </span>
-              <strong>{ratingLabel[received.rating]}</strong>
-              {received.comment && <span className="tx-comment">{received.comment}</span>}
+              <span className="muted">{v.otherNickname} さんから: </span>
+              <span className="tx-comment">{received.comment}</span>
             </p>
+          ) : (
+            <p className="muted">{v.otherNickname} さんからのコメントはまだありません。</p>
           )}
-          {given && (
+          {given ? (
             <p>
-              <span className="muted">あなたからの評価: </span>
-              <strong>{ratingLabel[given.rating]}</strong>
-              {given.comment && <span className="tx-comment">{given.comment}</span>}
+              <span className="muted">あなたから: </span>
+              <span className="tx-comment">{given.comment}</span>
             </p>
+          ) : (
+            <CommentForm txId={id} otherNickname={v.otherNickname} />
           )}
         </section>
       )}
@@ -162,36 +166,31 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
   );
 }
 
-function ReviewForm({ pending, onSubmit }: { pending: boolean; onSubmit: (r: { rating: number; comment: string }) => void }) {
-  const [rating, setRating] = useState(0);
+/** 取引相手へのコメント（1つだけ・500文字まで）。書いたら取引画面を読み直す。 */
+function CommentForm({ txId, otherNickname }: { txId: string; otherNickname: string }) {
+  const qc = useQueryClient();
   const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const len = [...comment.trim()].length;
-
+  const send = useMutation({
+    mutationFn: () => api.commentTransaction(txId, comment.trim()),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["transaction", txId] }),
+    onError: (e) => setError(e instanceof ApiError && e.status === 409 ? "コメントはすでに書いています。" : "送れませんでした。"),
+  });
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (rating && len <= 500) onSubmit({ rating, comment: comment.trim() });
+    if (len > 0 && len <= 500 && !send.isPending) send.mutate();
   }
-
   return (
     <form className="form" onSubmit={submit}>
-      <fieldset>
-        <legend>相手を評価する</legend>
-        <div className="rating">
-          {[3, 2, 1].map((n) => (
-            <label key={n} className={rating === n ? "on" : ""}>
-              <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} />
-              {ratingLabel[n]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
       <label htmlFor="cmt">
-        ひとこと <span className="muted">（任意・{len}/500）</span>
+        {otherNickname} さんへのコメント <span className="muted">（{len}/500）</span>
       </label>
-      <textarea id="cmt" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
-      <button className="btn" type="submit" disabled={pending || !rating || len > 500}>
-        評価して進む
+      <textarea id="cmt" rows={3} value={comment} placeholder="例: 丁寧に対応していただきありがとうございました。" onChange={(e) => setComment(e.target.value)} />
+      <button className="btn" type="submit" disabled={send.isPending || len === 0 || len > 500}>
+        {send.isPending ? "送信中…" : "コメントを書く"}
       </button>
+      {error && <span className="err-inline">{error}</span>}
     </form>
   );
 }
