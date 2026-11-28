@@ -76,3 +76,16 @@ describe("事前確認（OPTIONS）を起こさない", () => {
     expect((i1.headers as Record<string, string>).Authorization).toBe("Bearer dev:alice");
   });
 });
+
+describe("画像の CDN", async () => {
+  const { viaCdn, fromCdn, CDN_BUCKET } = await import("./format");
+  const orig = `https://firebasestorage.googleapis.com/v0/b/${CDN_BUCKET}/o/items%2Fu1%2Fa.webp?alt=media&token=t`;
+  it("自分のバケットの画像だけ /img/ にし、元に戻せる", () => {
+    const cdn = viaCdn(orig, true);
+    expect(cdn).toBe("/img/items%2Fu1%2Fa.webp?alt=media&token=t");
+    expect(fromCdn("https://app.test" + cdn, "https://app.test")).toBe(orig);
+    expect(viaCdn("https://firebasestorage.googleapis.com/v0/b/other-bucket/o/x", true)).toContain("other-bucket"); // ほかのバケットは中継しない
+    expect(viaCdn(orig, false)).toBe(orig);
+    expect(fromCdn("https://example.com/a.webp", "https://app.test")).toBeUndefined();
+  });
+});
