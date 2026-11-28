@@ -79,7 +79,19 @@ export const userQuery = (id: string) =>
   queryOptions({
     queryKey: ["user", id],
     queryFn: ({ signal }) => api.user(id, signal),
-    staleTime: 10 * 60_000,
+    staleTime: 60_000,
+  });
+
+export const userItemsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["userItems", id],
+    queryFn: ({ signal }) => api.userItems(id, signal),
+  });
+
+export const userReviewsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["userReviews", id],
+    queryFn: ({ signal }) => api.userReviews(id, signal),
   });
 
 export const transactionQuery = (id: string) =>

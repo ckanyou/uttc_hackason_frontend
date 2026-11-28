@@ -40,7 +40,7 @@ export function Comments({ itemId, meId, sellerId, canPost }: { itemId: string; 
           {q.data.map((c) => (
             <li key={c.id}>
               <span className="muted">
-                {c.nickname}
+                <Link to="/users/$id" params={{ id: c.userId }}>{c.nickname}</Link>
                 {c.userId === sellerId && "（出品者）"}・{new Date(c.createdAt).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}
               </span>
               <p>{c.body}</p>

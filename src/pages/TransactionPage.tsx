@@ -71,7 +71,7 @@ function TransactionDetail({ v, id }: { v: TransactionView; id: string }) {
           <span className="price">{formatPrice(tx.price)}</span>
           <span className="muted">
             {" "}
-            ・{v.role === "buyer" ? "出品者" : "購入者"}: {v.otherNickname}
+            ・{v.role === "buyer" ? "出品者" : "購入者"}: <Link to="/users/$id" params={{ id: v.otherId }}>{v.otherNickname}</Link>
           </span>
         </span>
       </Link>

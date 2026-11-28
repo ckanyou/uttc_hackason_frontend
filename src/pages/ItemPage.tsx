@@ -7,7 +7,8 @@ import { conditionLabel } from "../lib/labels";
 import { AskAI } from "../components/AskAI";
 import { LikeButton } from "../components/LikeButton";
 import { Comments } from "../components/Comments";
-import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
+import { itemPlaceholder, itemQuery, queryClient, userQuery } from "../lib/queries";
+import { Avatar } from "../components/Avatar";
 import { formatPrice, safeImageUrl } from "../lib/format";
 
 export const Route = createLazyRoute("/items/$id")({ component: ItemPage });
@@ -63,6 +64,7 @@ function ItemPage() {
         </p>
         {/* 詳細が届くまでは一覧の情報だけで描画し、届いたら説明などが追加される */}
         {it.condition && <p className="muted">商品の状態: {conditionLabel[it.condition] ?? it.condition}</p>}
+        {it.sellerId && <SellerLink id={it.sellerId} />}
         {it.description && <p style={{ whiteSpace: "pre-wrap" }}>{it.description}</p>}
         <div style={{ margin: "24px 0" }}>
           {auth.status === "out" ? (
@@ -172,5 +174,21 @@ function SellerControls({ id }: { id: string }) {
       )}
       {hide.isError && <span className="err-inline">取り下げられませんでした（購入された可能性があります）。</span>}
     </div>
+  );
+}
+
+/** 出品者の名前と評価。プロフィール画面へのリンク（触れた時点でプロフィールを先読み）。 */
+function SellerLink({ id }: { id: string }) {
+  const u = useQuery(userQuery(id));
+  if (!u.data) return <p className="muted">出品者: …</p>;
+  const r = u.data.ratings;
+  return (
+    <Link to="/users/$id" params={{ id }} className="seller">
+      <Avatar url={u.data.avatarUrl} name={u.data.nickname} size={32} />
+      <span>
+        {u.data.nickname}
+        <span className="muted"> 良い {r.good}・普通 {r.normal}・残念 {r.bad}</span>
+      </span>
+    </Link>
   );
 }
