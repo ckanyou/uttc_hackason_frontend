@@ -8,6 +8,7 @@ import { safeNext, useMe } from "../lib/useAuth";
 import { MyTransactions } from "../components/MyTransactions";
 import { MyItems } from "../components/MyItems";
 import { MyLikes } from "../components/MyLikes";
+import { ProfileForm } from "../components/ProfileForm";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
 const routeApi = getRouteApi("/login");
@@ -38,10 +39,8 @@ function LoginPage() {
   return (
     <div className="form">
       <h1>マイページ</h1>
-      <p>
-        <strong>{me.data?.nickname}</strong> さんとしてログイン中
-        {auth.email && <span className="muted">（{auth.email}）</span>}
-      </p>
+      {me.data && <ProfileForm uid={auth.uid} me={me.data} />}
+      {auth.email && <p className="muted">{auth.email} でログイン中</p>}
       <p>
         <Link to="/sell" className="btn">
           出品する

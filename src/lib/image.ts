@@ -15,13 +15,13 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promi
 }
 
 /** 写真を WebP（非対応のブラウザでは JPEG）に縮める。EXIF の向きは反映し、位置情報などは落ちる。 */
-export async function shrinkImage(file: File): Promise<Blob> {
+export async function shrinkImage(file: File, maxEdge = MAX_EDGE): Promise<Blob> {
   if (!/^image\/(jpeg|png|webp|heic|heif|gif|avif)$/.test(file.type)) throw new Error("画像ファイルを選んでください");
   if (file.size > MAX_INPUT_BYTES) throw new Error("画像が大きすぎます（20MBまで）");
 
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
-    const { w, h } = fitWithin(bmp.width, bmp.height);
+    const { w, h } = fitWithin(bmp.width, bmp.height, maxEdge);
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;

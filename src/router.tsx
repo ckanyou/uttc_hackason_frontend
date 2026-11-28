@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from "@tanstack/react-router";
-import { categoriesQuery, itemQuery, itemsQuery, queryClient } from "./lib/queries";
+import { categoriesQuery, itemQuery, itemsQuery, queryClient, userQuery } from "./lib/queries";
 import { recordNavigation } from "./lib/perf";
 import { parseSearch, type SearchParams } from "./lib/search";
 import { Header } from "./components/Header";
@@ -89,6 +89,14 @@ const editRoute = createRoute({
   },
 }).lazy(() => import("./pages/EditPage").then((m) => m.Route));
 
+const userRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/users/$id",
+  loader: ({ params }) => {
+    void queryClient.prefetchQuery(userQuery(params.id));
+  },
+}).lazy(() => import("./pages/UserPage").then((m) => m.Route));
+
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notifications",
@@ -99,7 +107,7 @@ const perfRoute = createRoute({
   path: "/perf",
 }).lazy(() => import("./pages/PerfPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, notificationsRoute, perfRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, userRoute, notificationsRoute, perfRoute]);
 
 export const router = createRouter({
   routeTree,

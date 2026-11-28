@@ -25,6 +25,12 @@ const api = http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/api/v1/items") return res.end(JSON.stringify({ items }));
   if (url.pathname === "/api/v1/categories") return res.end(JSON.stringify({ categories: [] }));
+  // 商品ページが一緒に読むもの（出品者・コメント）も本物と同じ形で返す。404 にすると、本物では通らないエラーの経路だけを測ることになる
+  if (/^\/api\/v1\/users\/[0-9A-Z]{26}$/.test(url.pathname)) {
+    return res.end(JSON.stringify({ id: ids[0], nickname: "出品者", createdAt: items[0].createdAt,
+      ratings: { good: 3, normal: 1, bad: 0 }, sold: 4, onSale: 30 }));
+  }
+  if (/^\/api\/v1\/items\/[0-9A-Z]{26}\/comments$/.test(url.pathname)) return res.end('{"comments":[]}');
   const m = url.pathname.match(/^\/api\/v1\/items\/([0-9A-Z]{26})$/);
   const it = m && items.find((x) => x.id === m[1]);
   if (it) {

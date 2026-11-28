@@ -38,6 +38,24 @@ export interface User {
   id: string;
   nickname: string;
   bio?: string;
+  avatarUrl?: string;
+  createdAt: string;
+}
+
+export interface Profile extends User {
+  ratings: { good: number; normal: number; bad: number };
+  sold: number;
+  onSale: number;
+}
+
+export interface ReceivedReview {
+  id: string;
+  rating: 1 | 2 | 3;
+  comment: string;
+  reviewerId: string;
+  reviewerNickname: string;
+  itemTitle: string;
+  as: "buyer" | "seller";
   createdAt: string;
 }
 
@@ -276,7 +294,13 @@ export const api = {
     request<User>("/api/v1/users/me", { method: "POST", body }),
   badges: (signal?: AbortSignal) => request<Badges>("/api/v1/users/me/badges", { signal }),
   user: (id: string, signal?: AbortSignal) =>
-    request<User>(`/api/v1/users/${encodeURIComponent(id)}`, { signal, auth: false }),
+    request<Profile>(`/api/v1/users/${encodeURIComponent(id)}`, { signal, auth: false }),
+  userItems: (id: string, signal?: AbortSignal) =>
+    request<ItemsPage>(`/api/v1/users/${encodeURIComponent(id)}/items`, { signal, auth: false }).then((r) => r.items),
+  userReviews: (id: string, signal?: AbortSignal) =>
+    request<{ reviews: ReceivedReview[] }>(`/api/v1/users/${encodeURIComponent(id)}/reviews`, { signal, auth: false }).then((r) => r.reviews),
+  updateProfile: (body: { nickname: string; bio: string; avatarUrl: string }) =>
+    request<User>("/api/v1/users/me", { method: "PATCH", body }),
   startConversation: (itemId: string) => request<Conversation>("/api/v1/conversations", { method: "POST", body: { itemId } }),
   conversations: (signal?: AbortSignal) =>
     request<{ conversations: ConversationSummary[] }>("/api/v1/conversations", { signal }).then((r) => r.conversations),

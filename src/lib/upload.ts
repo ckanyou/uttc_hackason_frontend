@@ -9,8 +9,8 @@ import { firebaseEnabled, loadFirebase } from "./auth";
 import { shrinkImage } from "./image";
 
 /** 1枚アップロードして、表示用の https URL を返す。 */
-export async function uploadItemImage(file: File, signal?: AbortSignal): Promise<string> {
-  const blob = await shrinkImage(file);
+export async function uploadItemImage(file: File, signal?: AbortSignal, maxEdge?: number): Promise<string> {
+  const blob = await shrinkImage(file, maxEdge);
   signal?.throwIfAborted();
 
   if (!firebaseEnabled) {
@@ -32,4 +32,9 @@ export async function uploadItemImage(file: File, signal?: AbortSignal): Promise
   });
   signal?.throwIfAborted();
   return getDownloadURL(r);
+}
+
+/** アイコン用。表示は最大 96px なので、長辺 256px（高解像度の画面向けに約2.5倍）に縮める（数KB〜十数KB）。 */
+export function uploadAvatar(file: File, signal?: AbortSignal): Promise<string> {
+  return uploadItemImage(file, signal, 256);
 }
