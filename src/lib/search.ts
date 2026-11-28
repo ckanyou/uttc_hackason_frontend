@@ -44,3 +44,14 @@ export function toApiQuery(p: SearchParams, cursor?: string): string {
 }
 
 export const isFiltered = (p: SearchParams) => Object.keys(p).length > 0;
+
+/** AI が読み取った条件を、URL の検索条件にする（範囲外の値は parseSearch が捨てる）。 */
+export function fromIntent(i: { query: string; categoryId: string; minPrice: number; maxPrice: number; onSale: boolean }): SearchParams {
+  return parseSearch({
+    q: i.query || undefined,
+    category: i.categoryId || undefined,
+    min: i.minPrice || undefined,
+    max: i.maxPrice || undefined,
+    onSale: i.onSale ? "1" : undefined,
+  });
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Condition, type Item } from "../lib/api";
+import { api, ApiError, type Condition, type Item, type ItemCheck } from "../lib/api";
 import { categoriesQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { CONDITIONS } from "../lib/labels";
@@ -55,6 +55,9 @@ export function SellFormView({ initial }: { initial?: Item }) {
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // 出品前チェックで注意が出たときの内容と、「このまま出品する」を押した内容（同じ内容なら聞き直さない）
+  const [check, setCheck] = useState<(ItemCheck & { sig: string }) | null>(null);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
   const [ai, setAI] = useState<{ running: boolean; error?: string; stats?: StreamStats; prev?: string }>({ running: false });
   const aiCtl = useRef<AbortController | null>(null);
 
@@ -218,14 +221,34 @@ export function SellFormView({ initial }: { initial?: Item }) {
     });
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  /** okSig: 注意を確認して「このまま出品する」を押したときの内容（チェックを飛ばす） */
+  async function onSubmit(e?: FormEvent, okSig?: string) {
+    e?.preventDefault();
     setTouched(true);
     if (!canSubmit || ai.running) return;
     setSubmitting(true);
     setServerError(null);
+    const body = toNewItem(form);
+    // 出品前のチェック。内容が前回の確認から変わっていなければ聞き直さない。
+    // チェックが失敗・時間切れでも出品は止めない（チェックは補助。最大4秒だけ待つ）
+    const sig = JSON.stringify([body.title, body.description, body.categoryId, body.price]);
+    if (confirmed !== sig && okSig !== sig) {
+      try {
+        const c = await api.checkItem(
+          { title: body.title, description: body.description, categoryId: body.categoryId, price: body.price },
+          AbortSignal.timeout(4000),
+        );
+        if (c.level !== "ok") {
+          setCheck({ ...c, sig });
+          setSubmitting(false);
+          return;
+        }
+      } catch {
+        /* チェックできなくても出品はできる */
+      }
+    }
     try {
-      const item = initial ? await api.updateItem(initial.id, toNewItem(form)) : await api.createItem(toNewItem(form));
+      const item = initial ? await api.updateItem(initial.id, body) : await api.createItem(body);
       qc.setQueryData(["item", item.id], item); // 詳細画面を通信なしで即表示
       void qc.invalidateQueries({ queryKey: ["items"] });
       void qc.invalidateQueries({ queryKey: ["myItems"] });
@@ -388,6 +411,32 @@ export function SellFormView({ initial }: { initial?: Item }) {
       <button className="btn" type="submit" disabled={submitting || ai.running || (touched && !canSubmit)}>
         {submitting ? "保存中…" : uploading ? "画像を送信中…" : initial ? "変更を保存" : "出品する"}
       </button>
+      {check && (
+        <div className={`check check-${check.level}`} role="alert">
+          <strong>{check.level === "ng" ? "この商品は出品できない可能性があります" : "出品の前に確認してください"}</strong>
+          <ul>
+            {check.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+          <p className="muted">
+            {check.ai ? "AI と決まった語で確認しました。" : "決まった語で確認しました。"}
+            内容を直すか、問題がなければこのまま{initial ? "保存" : "出品"}できます。
+          </p>
+          <button
+            type="button"
+            className="btn btn-sub"
+            disabled={submitting}
+            onClick={() => {
+              setConfirmed(check.sig);
+              setCheck(null);
+              void onSubmit(undefined, check.sig);
+            }}
+          >
+            このまま{initial ? "保存" : "出品"}する
+          </button>
+        </div>
+      )}
       {serverError && <p className="err">{serverError}</p>}
     </form>
   );
