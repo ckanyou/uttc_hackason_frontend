@@ -64,6 +64,8 @@ export interface Profile extends User {
   comments: number; // 受け取った取引コメントの数
   sold: number;
   onSale: number;
+  followers: number; // フォローされている人数
+  following: number; // フォローしている人数
 }
 
 export interface ReceivedReview {
@@ -207,7 +209,8 @@ export interface Comment {
 export type NotificationType =
   | "like" | "comment" | "purchase" | "review" | "cancel" | "shipped" | "received"
   | "hidden" // 自分の出品が、複数の人からの通報で非公開になった
-  | "price_drop"; // いいねした商品が値下げされた
+  | "price_drop" // いいねした商品が値下げされた
+  | "new_item"; // フォローしている人が出品した
 
 export interface Notification {
   id: string;
@@ -238,6 +241,14 @@ export interface BlockedUser {
   nickname: string;
   avatarUrl?: string;
   blockedAt: string;
+}
+
+export interface FollowedUser {
+  id: string;
+  nickname: string;
+  avatarUrl?: string;
+  onSale: number; // 相手がいま出品中の数
+  followedAt: string;
 }
 
 export interface Badges {
@@ -435,6 +446,14 @@ export const api = {
   setBlock: (id: string, on: boolean) =>
     request<{ blocked: boolean }>(`/api/v1/users/${encodeURIComponent(id)}/block`, { method: on ? "PUT" : "DELETE" }).then((r) => r.blocked),
   myBlocks: (signal?: AbortSignal) => request<{ users: BlockedUser[] }>("/api/v1/users/me/blocks", { signal }).then((r) => r.users),
+  followState: (id: string, signal?: AbortSignal) =>
+    request<{ following: boolean }>(`/api/v1/users/${encodeURIComponent(id)}/follow`, { signal }).then((r) => r.following),
+  setFollow: (id: string, on: boolean) =>
+    request<{ following: boolean }>(`/api/v1/users/${encodeURIComponent(id)}/follow`, { method: on ? "PUT" : "DELETE" }).then(
+      (r) => r.following,
+    ),
+  myFollowing: (signal?: AbortSignal) =>
+    request<{ users: FollowedUser[] }>("/api/v1/users/me/following", { signal }).then((r) => r.users),
   myItems: (signal?: AbortSignal) => request<ItemsPage>("/api/v1/users/me/items", { signal }).then((r) => r.items),
   createItem: (body: NewItem) => request<Item>("/api/v1/items", { method: "POST", body }),
   transaction: (id: string, signal?: AbortSignal) =>

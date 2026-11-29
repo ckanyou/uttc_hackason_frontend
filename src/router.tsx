@@ -113,12 +113,23 @@ const notificationsRoute = createRoute({
   path: "/notifications",
 }).lazy(() => import("./pages/NotificationsPage").then((m) => m.Route));
 
+// フォロー中・ブロック中（マイページから開く別々のページ）
+const followingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/me/following",
+}).lazy(() => import("./pages/FollowingPage").then((m) => m.Route));
+
+const blocksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/me/blocks",
+}).lazy(() => import("./pages/BlocksPage").then((m) => m.Route));
+
 const perfRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/perf",
 }).lazy(() => import("./pages/PerfPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, purchaseRoute, userRoute, notificationsRoute, perfRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, purchaseRoute, userRoute, notificationsRoute, followingRoute, blocksRoute, perfRoute]);
 
 export const router = createRouter({
   routeTree,

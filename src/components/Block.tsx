@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { queryClient } from "../lib/queries";
 import { dateFmt, t } from "../lib/i18n";
 import { Avatar } from "./Avatar";
+import { ScrollList } from "./People";
 
 /** ブロックしている / されているときに出す文言（購入・コメント・DM でサーバーが "blocked" を返したとき）。 */
 export const blockedMessage = () => t("この相手とはブロック中のため、取引やメッセージができません。");
@@ -56,8 +57,8 @@ export function BlockButton({ userId, nickname }: { userId: string; nickname: st
   );
 }
 
-/** マイページの「ブロックしたユーザー」。人数が0なら何も出さない。 */
-export function MyBlocks({ uid }: { uid: string }) {
+/** 「ブロック中」のページの一覧。枠の中でスクロールする。 */
+export function BlockList({ uid }: { uid: string }) {
   const q = useQuery({ queryKey: ["myBlocks", uid], queryFn: ({ signal }) => api.myBlocks(signal), staleTime: 60_000 });
   const unblock = useMutation({
     mutationFn: (id: string) => api.setBlock(id, false),
@@ -66,15 +67,19 @@ export function MyBlocks({ uid }: { uid: string }) {
       void queryClient.invalidateQueries({ queryKey: ["myBlocks"] });
     },
   });
-  if (!q.data || q.data.length === 0) return null;
+  if (!q.data) {
+    if (q.isError) return <p className="err">{t("読み込めませんでした。")}</p>;
+    return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
+  }
+  if (q.data.length === 0) return <p className="muted">{t("ブロックしているユーザーはいません。")}</p>;
   return (
-    <section aria-labelledby="blocks-h" style={{ margin: "24px 0" }}>
-      <h2 id="blocks-h" style={{ fontSize: 18 }}>
-        {t("ブロックしたユーザー")}
-      </h2>
-      <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+    <>
+      <p className="muted" style={{ fontSize: 14 }}>
+        {t("{n} 人", { n: q.data.length })}
+      </p>
+      <ScrollList label={t("ブロックしたユーザー")}>
         {q.data.map((u) => (
-          <li key={u.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <li key={u.id} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 56 }}>
             <Link to="/users/$id" params={{ id: u.id }} style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minHeight: 44 }}>
               <Avatar url={u.avatarUrl} name={u.nickname} size={32} />
               <span>
@@ -85,12 +90,12 @@ export function MyBlocks({ uid }: { uid: string }) {
                 </span>
               </span>
             </Link>
-            <button type="button" className="btn btn-sub" onClick={() => unblock.mutate(u.id)} disabled={unblock.isPending}>
+            <button type="button" className="btn btn-sub" style={{ padding: "0 12px", fontSize: 14 }} onClick={() => unblock.mutate(u.id)} disabled={unblock.isPending}>
               {t("解除")}
             </button>
           </li>
         ))}
-      </ul>
-    </section>
+      </ScrollList>
+    </>
   );
 }
