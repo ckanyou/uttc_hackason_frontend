@@ -7,6 +7,7 @@ import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
 import { methodLabel, payerLabel, PAYMENTS, PREFECTURES } from "../lib/labels";
 import { addressErrors, type AddressErrors } from "../lib/address";
+import { blockedMessage } from "../components/Block";
 import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/items/$id/purchase")({ component: PurchasePage });
@@ -60,6 +61,7 @@ function PurchasePage() {
         403: t("自分の商品は購入できません。"),
         409: t("この商品はすでに売れました。"),
       };
+      if (e instanceof ApiError && e.code === "blocked") return setError(blockedMessage());
       setError((e instanceof ApiError && msg[e.status]) || t("購入できませんでした。時間をおいて再度お試しください。"));
     },
   });

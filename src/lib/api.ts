@@ -204,7 +204,10 @@ export interface Comment {
   createdAt: string;
 }
 
-export type NotificationType = "like" | "comment" | "purchase" | "review" | "cancel" | "shipped" | "received";
+export type NotificationType =
+  | "like" | "comment" | "purchase" | "review" | "cancel" | "shipped" | "received"
+  | "hidden" // 自分の出品が、複数の人からの通報で非公開になった
+  | "price_drop"; // いいねした商品が値下げされた
 
 export interface Notification {
   id: string;
@@ -214,8 +217,27 @@ export interface Notification {
   actorId?: string;
   actorNickname?: string;
   transactionId?: string;
+  /** 値下げのお知らせの新しい価格と元の価格 */
+  price?: number;
+  prevPrice?: number;
   read: boolean;
   createdAt: string;
+}
+
+export type ReportReason = "prohibited" | "counterfeit" | "fraud" | "inappropriate" | "harassment" | "other";
+
+export interface ReportInput {
+  targetType: "item" | "user";
+  targetId: string;
+  reason: ReportReason;
+  detail: string;
+}
+
+export interface BlockedUser {
+  id: string;
+  nickname: string;
+  avatarUrl?: string;
+  blockedAt: string;
 }
 
 export interface Badges {
@@ -407,6 +429,12 @@ export const api = {
   updateItem: (id: string, body: NewItem) =>
     request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { method: "PATCH", body }),
   hideItem: (id: string) => request<void>(`/api/v1/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  report: (body: ReportInput) => request<{ reported: boolean }>("/api/v1/reports", { method: "POST", body }),
+  blockState: (id: string, signal?: AbortSignal) =>
+    request<{ blocked: boolean }>(`/api/v1/users/${encodeURIComponent(id)}/block`, { signal }).then((r) => r.blocked),
+  setBlock: (id: string, on: boolean) =>
+    request<{ blocked: boolean }>(`/api/v1/users/${encodeURIComponent(id)}/block`, { method: on ? "PUT" : "DELETE" }).then((r) => r.blocked),
+  myBlocks: (signal?: AbortSignal) => request<{ users: BlockedUser[] }>("/api/v1/users/me/blocks", { signal }).then((r) => r.users),
   myItems: (signal?: AbortSignal) => request<ItemsPage>("/api/v1/users/me/items", { signal }).then((r) => r.items),
   createItem: (body: NewItem) => request<Item>("/api/v1/items", { method: "POST", body }),
   transaction: (id: string, signal?: AbortSignal) =>

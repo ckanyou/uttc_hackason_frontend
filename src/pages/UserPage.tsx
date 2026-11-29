@@ -6,6 +6,8 @@ import { ItemCard } from "../components/ItemCard";
 import { Avatar } from "../components/Avatar";
 import { useMe } from "../lib/useAuth";
 import { t } from "../lib/i18n";
+import { Report } from "../components/Report";
+import { BlockButton } from "../components/Block";
 
 export const Route = createLazyRoute("/users/$id")({ component: UserPage });
 
@@ -36,6 +38,12 @@ function UserPage() {
             <Link to="/login" className="muted">
               {t("プロフィールを編集する")}
             </Link>
+          )}
+          {me.data && me.data.id !== u.id && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <BlockButton userId={u.id} nickname={u.nickname} />
+              <Report targetType="user" targetId={u.id} />
+            </div>
           )}
         </div>
       </section>

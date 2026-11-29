@@ -12,6 +12,8 @@ import { Avatar } from "../components/Avatar";
 import { formatPrice, safeImageUrl } from "../lib/format";
 import { t } from "../lib/i18n";
 import { CheapWarning } from "../components/SellEstimate";
+import { Report } from "../components/Report";
+import { blockedMessage } from "../components/Block";
 
 export const Route = createLazyRoute("/items/$id")({ component: ItemPage });
 
@@ -24,7 +26,8 @@ function ItemPage() {
   const ask = useMutation({
     mutationFn: () => api.startConversation(id),
     onSuccess: (c) => navigate({ to: "/messages/$id", params: { id: c.id } }),
-    onError: () => setMessage(t("メッセージを始められませんでした。")),
+    onError: (e) =>
+      setMessage(e instanceof ApiError && e.code === "blocked" ? blockedMessage() : t("メッセージを始められませんでした。")),
   });
 
   if (q.isError) {
@@ -103,6 +106,7 @@ function ItemPage() {
             {message}
           </p>
         )}
+        {me.data && it.sellerId && !mine && <Report targetType="item" targetId={id} />}
       </div>
       {mine && onSale && <SellerControls id={id} />}
       {it.description !== undefined && it.sellerId && (

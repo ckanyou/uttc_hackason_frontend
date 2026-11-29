@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
 import { commentsQuery, queryClient } from "../lib/queries";
+import { blockedMessage } from "./Block";
 import { dateFmt, t } from "../lib/i18n";
 
 const MAX = 500;
@@ -21,7 +22,13 @@ export function Comments({ itemId, meId, sellerId, canPost }: { itemId: string; 
       setError(null);
     },
     onError: (e) =>
-      setError(e instanceof ApiError && e.status === 409 ? t("この商品にはもうコメントできません。") : t("送信できませんでした。")),
+      setError(
+        e instanceof ApiError && e.code === "blocked"
+          ? blockedMessage()
+          : e instanceof ApiError && e.status === 409
+            ? t("この商品にはもうコメントできません。")
+            : t("送信できませんでした。"),
+      ),
   });
   const del = useMutation({ mutationFn: (id: string) => api.deleteComment(id), onSettled: refresh });
 
