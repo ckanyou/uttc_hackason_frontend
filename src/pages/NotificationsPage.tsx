@@ -18,6 +18,12 @@ const text: Record<Notification["type"], (n: Notification) => string> = {
   shipped: (n) => t("「{item}」が発送されました。届いたら受け取りの操作をしてください", { item: n.itemTitle ?? t("商品") }),
   received: (n) => t("{who} さんが「{item}」を受け取りました。取引が完了しました", { who: n.actorNickname ?? t("購入者"), item: n.itemTitle ?? t("商品") }),
   cancel: (n) => t("{who} さんが「{item}」の取引をキャンセルしました", { who: n.actorNickname ?? t("取引相手"), item: n.itemTitle ?? t("商品") }),
+  new_item: (n) =>
+    t("{who} さんが「{item}」を {price} で出品しました", {
+      who: n.actorNickname ?? t("フォロー中の人"),
+      item: n.itemTitle ?? t("商品"),
+      price: formatPrice(n.price ?? 0),
+    }),
   hidden: (n) => t("「{item}」は複数の通報があったため非公開になりました", { item: n.itemTitle ?? t("商品") }),
   price_drop: (n) =>
     t("いいねした「{item}」が {prev} から {price} に値下げされました", {

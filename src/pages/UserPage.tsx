@@ -8,6 +8,7 @@ import { useMe } from "../lib/useAuth";
 import { t } from "../lib/i18n";
 import { Report } from "../components/Report";
 import { BlockButton } from "../components/Block";
+import { FollowButton } from "../components/Follow";
 
 export const Route = createLazyRoute("/users/$id")({ component: UserPage });
 
@@ -34,6 +35,9 @@ function UserPage() {
           <p className="muted">
             {t("取引コメント {comments}件・取引完了 {sold}件・出品中 {onSale}件", { comments: u.comments, sold: u.sold, onSale: u.onSale })}
           </p>
+          <p className="muted" style={{ marginTop: 0 }}>
+            {t("フォロワー {followers}人・フォロー {following}人", { followers: u.followers ?? 0, following: u.following ?? 0 })}
+          </p>
           {me.data?.id === u.id && (
             <Link to="/login" className="muted">
               {t("プロフィールを編集する")}
@@ -41,6 +45,7 @@ function UserPage() {
           )}
           {me.data && me.data.id !== u.id && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <FollowButton userId={u.id} />
               <BlockButton userId={u.id} nickname={u.nickname} />
               <Report targetType="user" targetId={u.id} />
             </div>
