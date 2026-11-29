@@ -120,33 +120,45 @@ try {
   // 上限は変えずに、温めを100往復にしてこの増加が終わってから測る。
   const WARMUP = Number(process.env.WARMUP ?? 100);
   for (let i = 0; i < WARMUP; i++) await cycle(i);
-  const before = await metrics();
+  // ヒープは「最初と最後の2点」ではなく、途中で何度も測って直線を当てはめる（11/29〜）。
+  // 2点の差だと、どちらか1回のぶれ（±数％）がそのまま判定に乗り、上限の 10% の近くで落ちたり通ったりした
+  // （CI で 10.1%・10.2% が出た）。リークなら回数に比例して増え続けるので、傾きで判定すれば1回のぶれに強い。
+  const CHECKPOINTS = 6; // 0, 1/5, …, 5/5 の6点
+  const every = Math.max(1, Math.floor(ROUNDS / (CHECKPOINTS - 1)));
+  const series = [{ round: 0, ...(await metrics()) }];
   const times = [];
-  let mid;
   for (let i = 0; i < ROUNDS; i++) {
     times.push(await cycle(i));
-    if (i === Math.floor(ROUNDS / 2) - 1) mid = await metrics();
+    if ((i + 1) % every === 0 || i === ROUNDS - 1) {
+      if (series.at(-1).round !== i + 1) series.push({ round: i + 1, ...(await metrics()) });
+    }
   }
-  const after = await metrics();
+  const before = series[0];
+  const after = series.at(-1);
+  const half = series.filter((p) => p.round >= ROUNDS / 2);
 
   const p95 = (a) => [...a].sort((x, y) => x - y)[Math.ceil(a.length * 0.95) - 1];
   const head = times.slice(0, 20);
   const tail = times.slice(-20);
   const growth = (k) => (after[k] - before[k]) / before[k];
-  // リークなら回数に比例して増え続ける。後半（mid→after）でも増えていればリーク。
-  const lateGrowth = (after.heap - mid.heap) / mid.heap;
+  // 直線の当てはめ（最小二乗）。全体の増え方 = 傾き × 往復数 ÷ 0往復目の当てはめ値
+  const heapFit = fit(series.map((p) => [p.round, p.heap]));
+  const heapGrowth = (heapFit.slope * ROUNDS) / heapFit.at(0);
+  // リークなら後半でも増え続ける。後半の点だけで当てはめた傾きで見る
+  const lateFit = fit(half.map((p) => [p.round, p.heap]));
+  const lateGrowth = (lateFit.slope * (ROUNDS / 2)) / lateFit.at(ROUNDS / 2);
   const result = {
     rounds: ROUNDS,
     transitionMs: { p50: median(times), p95: p95(times), first20p95: p95(head), last20p95: p95(tail) },
-    heapMB: { before: +(before.heap / 1e6).toFixed(2), mid: +(mid.heap / 1e6).toFixed(2), after: +(after.heap / 1e6).toFixed(2),
-      growth: +growth("heap").toFixed(3), lateGrowth: +lateGrowth.toFixed(3) },
+    heapMB: { series: series.map((p) => +(p.heap / 1e6).toFixed(3)), fittedGrowth: +heapGrowth.toFixed(3),
+      lateGrowth: +lateGrowth.toFixed(3), rawGrowth: +growth("heap").toFixed(3) },
     domNodes: { before: before.nodes, after: after.nodes, growth: +growth("nodes").toFixed(3) },
     listeners: { before: before.listeners, after: after.listeners, growth: +growth("listeners").toFixed(3) },
   };
   console.log(JSON.stringify(result, null, 2));
 
   const checks = [
-    [growth("heap") <= LIMITS.heapGrowth, `JSヒープが ${pct(growth("heap"))} 増えた（上限 ${pct(LIMITS.heapGrowth)}）`],
+    [heapGrowth <= LIMITS.heapGrowth, `JSヒープが ${pct(heapGrowth)} 増えた（${CHECKPOINTS}点の当てはめ。上限 ${pct(LIMITS.heapGrowth)}）`],
     [lateGrowth <= LIMITS.heapGrowth / 2, `後半でもJSヒープが ${pct(lateGrowth)} 増え続けている（リークの疑い）`],
     [growth("nodes") <= LIMITS.nodeGrowth, `DOM ノードが ${pct(growth("nodes"))} 増えた`],
     [growth("listeners") <= LIMITS.listenerGrowth, `イベントリスナーが ${pct(growth("listeners"))} 増えた`],
@@ -166,6 +178,16 @@ try {
   api.close();
 }
 process.exit(failed ? 1 : 0);
+
+/** 最小二乗で直線を当てはめる。at(x) はその x での値。 */
+function fit(points) {
+  const n = points.length;
+  const mx = points.reduce((s, [x]) => s + x, 0) / n;
+  const my = points.reduce((s, [, y]) => s + y, 0) / n;
+  const sxx = points.reduce((s, [x]) => s + (x - mx) ** 2, 0);
+  const slope = sxx === 0 ? 0 : points.reduce((s, [x, y]) => s + (x - mx) * (y - my), 0) / sxx;
+  return { slope, at: (x) => my + slope * (x - mx) };
+}
 
 function median(a) {
   const s = [...a].sort((x, y) => x - y);

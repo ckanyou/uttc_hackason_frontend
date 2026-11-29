@@ -12,6 +12,7 @@ import { MyLikes } from "../components/MyLikes";
 import { transactionsQuery } from "../lib/queries";
 import { setMyIdHint } from "../lib/myid";
 import { ProfileForm } from "../components/ProfileForm";
+import { MyBlocks } from "../components/Block";
 import { t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/login")({ component: LoginPage });
@@ -51,6 +52,7 @@ function LoginPage() {
       {me.data && <ProfileForm uid={auth.uid} me={me.data} />}
       {auth.email && <p className="muted">{t("{email} でログイン中", { email: auth.email })}</p>}
       <MyTabs uid={auth.uid} tab={tab ?? "buying"} />
+      <MyBlocks uid={auth.uid} />
       <button className="btn btn-sub" onClick={() =>
           void logout().then(() => {
             qc.removeQueries({ queryKey: ["me"] }); // 共用 PC で次の人に情報を残さない

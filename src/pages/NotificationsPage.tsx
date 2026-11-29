@@ -5,6 +5,7 @@ import { api, type Notification } from "../lib/api";
 import { notificationsQuery, queryClient } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { dateFmt, t } from "../lib/i18n";
+import { formatPrice } from "../lib/format";
 
 export const Route = createLazyRoute("/notifications")({ component: NotificationsPage });
 
@@ -17,6 +18,13 @@ const text: Record<Notification["type"], (n: Notification) => string> = {
   shipped: (n) => t("「{item}」が発送されました。届いたら受け取りの操作をしてください", { item: n.itemTitle ?? t("商品") }),
   received: (n) => t("{who} さんが「{item}」を受け取りました。取引が完了しました", { who: n.actorNickname ?? t("購入者"), item: n.itemTitle ?? t("商品") }),
   cancel: (n) => t("{who} さんが「{item}」の取引をキャンセルしました", { who: n.actorNickname ?? t("取引相手"), item: n.itemTitle ?? t("商品") }),
+  hidden: (n) => t("「{item}」は複数の通報があったため非公開になりました", { item: n.itemTitle ?? t("商品") }),
+  price_drop: (n) =>
+    t("いいねした「{item}」が {prev} から {price} に値下げされました", {
+      item: n.itemTitle ?? t("商品"),
+      prev: formatPrice(n.prevPrice ?? 0),
+      price: formatPrice(n.price ?? 0),
+    }),
 };
 
 function NotificationsPage() {
@@ -55,7 +63,9 @@ function NotificationsPage() {
               <Link
                 {...(n.transactionId
                   ? { to: "/transactions/$id", params: { id: n.transactionId } }
-                  : { to: "/items/$id", params: { id: n.itemId ?? "" } })}
+                  : n.type === "hidden" // 非公開になった商品は開けないので、マイページ（出品履歴）へ
+                    ? { to: "/login", search: { tab: "selling" } }
+                    : { to: "/items/$id", params: { id: n.itemId ?? "" } })}
                 className="conv-body"
               >
                 <span>

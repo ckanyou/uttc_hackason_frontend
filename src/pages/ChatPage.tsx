@@ -8,6 +8,7 @@ import { itemQuery, userQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { record } from "../lib/perf";
 import { Negotiation } from "../components/Negotiation";
+import { blockedMessage } from "../components/Block";
 import { dateFmt, t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/messages/$id")({ component: ChatPage });
@@ -28,6 +29,7 @@ function Chat({ id, myId }: { id: string; myId: string }) {
   const [conv, setConv] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null); // 送信できなかった理由（会話は表示したまま出す）
   const [text, setText] = useState("");
   const listRef = useRef<HTMLOListElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -107,8 +109,9 @@ function Chat({ id, myId }: { id: string; myId: string }) {
       record("dm_deliver", performance.now() - t0, "/messages/$id");
       setMessages((prev) => mergeMessages(prev.filter((m) => m.id !== tmpId), [saved]));
       pollerRef.current?.poke();
-    } catch {
+    } catch (e) {
       setMessages((prev) => prev.map((m) => (m.id === tmpId ? { ...m, pending: false, failed: true } : m)));
+      if (e instanceof ApiError && e.code === "blocked") setNotice(blockedMessage());
     }
   }
 
@@ -172,6 +175,11 @@ function Chat({ id, myId }: { id: string; myId: string }) {
           </li>
         ))}
       </ol>
+      {notice && (
+        <p role="alert" className="err-inline" style={{ margin: "8px 0" }}>
+          {notice}
+        </p>
+      )}
       {item.data && (
         <Negotiation
           convId={id}
