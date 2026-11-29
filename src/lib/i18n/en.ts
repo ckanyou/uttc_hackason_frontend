@@ -524,4 +524,5 @@ export const en: Record<string, string> = {
   "{who} さんが「{item}」を {price} で出品しました": "{who} listed “{item}” for {price}",
   "フォロー中の人": "Someone you follow",
   "フォロワー {followers}人・フォロー {following}人": "{followers} followers · {following} following",
+  "{n} 件": "{n} items",
 };

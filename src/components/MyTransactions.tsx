@@ -22,12 +22,23 @@ export function PurchaseHistory({ uid }: { uid: string }) {
       </p>
     );
   }
+  // 件数が増えてもページが下に伸び続けないよう、高さを決めた枠の中でスクロールする（フォロー中・ブロック中と同じ高さ）
   return (
-    <ul className="convs">
-      {q.data.map((tx) => (
-        <TxRow key={tx.id} tx={tx} />
-      ))}
-    </ul>
+    <>
+      <p className="muted" style={{ fontSize: 14 }}>
+        {t("{n} 件", { n: q.data.length })}
+      </p>
+      <ul
+        className="convs"
+        aria-label={t("購入履歴")}
+        tabIndex={0}
+        style={{ maxHeight: "min(60vh, 520px)", overflowY: "auto", overscrollBehavior: "contain", border: "1px solid var(--c-line)", borderRadius: 8, padding: "0 12px" }}
+      >
+        {q.data.map((tx) => (
+          <TxRow key={tx.id} tx={tx} />
+        ))}
+      </ul>
+    </>
   );
 }
 
