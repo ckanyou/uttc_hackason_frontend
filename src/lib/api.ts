@@ -56,6 +56,8 @@ export type Item = {
   thumbnail?: string;
   saleType?: SaleType;
   auction?: Auction;
+  /** 出品者が付けたタグ（書いたまま） */
+  tags?: string[];
   createdAt: string;
   updatedAt: string;
 } & Shipping;
@@ -123,7 +125,17 @@ export interface NewItem {
   /** 省略時は定額。auction のときは auctionMinutes が必要（price は開始価格） */
   saleType?: SaleType;
   auctionMinutes?: number;
+  /** タグ（最大10個・各20文字）。編集で省略すると今のまま */
+  tags?: string[];
 }
+
+export interface TagCount {
+  label: string;
+  count: number;
+}
+
+/** タグの上限（バックエンドの domain.MaxTags / MaxTagRunes と同じ） */
+export const TAG_LIMITS = { max: 10, runes: 20 } as const;
 
 /** 値下げ交渉の提案。action は買い手なら propose / wait、売り手なら accept / counter / decline / wait */
 export interface NegotiationAdvice {
@@ -519,6 +531,12 @@ export const api = {
   notifications: (signal?: AbortSignal) =>
     request<{ notifications: Notification[] }>("/api/v1/notifications", { signal }).then((r) => r.notifications),
   readNotifications: () => request<void>("/api/v1/notifications/read", { method: "POST" }),
+  /** タグの入力補完・人気のタグ（表記ゆれはサーバーがそろえる） */
+  tags: (q: string, signal?: AbortSignal) =>
+    request<{ tags: TagCount[] }>(`/api/v1/tags?${new URLSearchParams({ q })}`, { signal, auth: false }).then((r) => r.tags),
+  /** AI のタグ提案。tags は付け済みのタグ（同じものは返らない） */
+  aiTags: (body: { title: string; description: string; categoryId: string; images: string[]; tags: string[] }, signal?: AbortSignal) =>
+    request<{ tags: string[] }>("/api/v1/ai/tags", { method: "POST", body, signal }).then((r) => r.tags),
   aiSearch: (text: string, signal?: AbortSignal) => request<SearchIntent>("/api/v1/ai/search", { method: "POST", body: { text }, signal }),
   /** 出品前チェック。images（最初の2枚）があれば写真と説明・状態の食い違いも見る */
   checkItem: (

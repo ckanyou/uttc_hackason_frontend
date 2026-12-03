@@ -9,6 +9,10 @@ describe("parseSearch", () => {
       q: "線形代数", category: CAT, min: 500, max: 3000, onSale: true,
     });
   });
+  it("タグは先頭の # を除き、全角を半角に。API にも渡す", () => {
+    expect(parseSearch({ tag: "#ｉＰｈｏｎｅ" })).toEqual({ tag: "iPhone" });
+    expect(toApiQuery({ tag: "本", category: CAT })).toBe(`category=${CAT}&tag=%E6%9C%AC`);
+  });
   it("全角英数を半角にそろえる", () => {
     expect(parseSearch({ q: "ＰＣ　ケース", min: "１，０００" })).toEqual({ q: "PC ケース", min: 1000 });
   });

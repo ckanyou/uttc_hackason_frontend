@@ -7,6 +7,7 @@ import { useMe } from "../lib/useAuth";
 import { CONDITIONS, METHODS, PAYERS } from "../lib/labels";
 import { charCount, LIMITS, toNewItem, validateSell, type SellErrors, type SellForm } from "../lib/sell";
 import { formatPrice } from "../lib/format";
+import { TagEditor } from "../components/TagEditor";
 import { AIError, aiErrorMessage, streamDescription, type MarketPrice, type StreamStats, type Suggestion } from "../lib/ai";
 import { conditionLabel } from "../lib/labels";
 import { record } from "../lib/perf";
@@ -51,6 +52,9 @@ export function SellFormView({ initial }: { initial?: Item }) {
   // 売り方（定額 / オークション）。オークションの価格欄は開始価格になる
   const [saleType, setSaleType] = useState<SaleType>(initial?.saleType ?? "fixed");
   const [auctionMinutes, setAuctionMinutes] = useState(1440);
+  const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
+  // AI の下書きが終わるたびに増える（タグがまだ無ければ、TagEditor が AI のタグを自動で付ける）
+  const [aiDone, setAIDone] = useState(0);
   // ほかのサイトの相場。届いたら価格の提案はこちらを優先する（このアプリの中の似た商品より広く参考にできる）
   const [market, setMarket] = useState<MarketPrice | null>(null);
   const marketRef = useRef<MarketPrice | null>(null);
@@ -91,7 +95,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
   }, []);
 
   const form: SellForm = {
-    title, description, categoryId, condition, price, shippingPayer, shippingMethod, saleType, auctionMinutes,
+    title, description, categoryId, condition, price, shippingPayer, shippingMethod, saleType, auctionMinutes, tags,
     images: slots.filter((s) => s.status === "done").map((s) => s.url!),
     thumbnail: slots.find((s) => s.status === "done")?.thumb,
   };
@@ -128,6 +132,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
         applyMarket,
       );
       setAI({ running: false, stats, prev });
+      setAIDone((n) => n + 1);
       record("ai_desc", stats.firstMs, "/sell");
     } catch (e) {
       if (!got) setDescription(prev); // 何も出なかったら元の文に戻す
@@ -432,6 +437,8 @@ export function SellFormView({ initial }: { initial?: Item }) {
       </select>
       {aiHint("condition")}
       {show("condition")}
+
+      <TagEditor tags={tags} onChange={setTags} autoKey={aiDone} context={{ title, description, categoryId, images: form.images.slice(0, 2) }} />
 
       <fieldset className="sale-type">
         <legend>{t("売り方")}</legend>
