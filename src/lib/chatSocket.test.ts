@@ -73,6 +73,25 @@ describe("chatSocket", () => {
     s.close();
   });
 
+  it("既読とオンライン表示の知らせを渡す", async () => {
+    const reads: string[] = [];
+    const pres: boolean[] = [];
+    const s = openChatSocket({
+      url: "wss://x/ws", token: async () => "tok", WebSocketImpl: FakeWS as never, doc,
+      onMessage: () => {}, onState: () => {}, onRead: (at) => reads.push(at), onPresence: (p) => pres.push(p.online),
+    });
+    const ws = FakeWS.all[0]!;
+    ws.open();
+    await flush();
+    ws.push({ type: "read", userId: "u", readAt: "2026-12-09T10:00:00Z" });
+    ws.push({ type: "presence", userId: "u", online: true });
+    ws.push({ type: "presence", userId: "u", online: false, lastSeenAt: "2026-12-09T10:01:00Z" });
+    ws.push({ type: "presence" }); // 壊れた知らせは無視
+    expect(reads).toEqual(["2026-12-09T10:00:00Z"]);
+    expect(pres).toEqual([true, false]);
+    s.close();
+  });
+
   it("認証の失敗・他人の会話ではつなぎ直さない。それ以外の切断ではつなぎ直す", async () => {
     vi.useFakeTimers();
     const states: SocketState[] = [];

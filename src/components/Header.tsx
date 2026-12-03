@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api";
 import { useMe } from "../lib/useAuth";
 import { badgesQuery } from "../lib/queries";
 import { setLang, t, useLang } from "../lib/i18n";
@@ -10,6 +12,18 @@ export function Header() {
   const uid = auth.status === "in" ? auth.uid : "";
   // 登録が済んでからだけ数える（未登録だと 403 になる）
   const badges = useQuery({ ...badgesQuery(uid), enabled: !!me.data });
+  const registered = !!me.data;
+  // オンライン表示: 画面を閉じる・別のタブに移ったらすぐ「オフライン」、戻ったら（未読の確認の通信で）「オンライン」
+  useEffect(() => {
+    if (!registered) return;
+    const on = () => {
+      if (document.hidden) void api.offline().catch(() => {});
+      else void badges.refetch();
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch は毎回同じ働き
+  }, [registered]);
 
   return (
     <header className="hdr">

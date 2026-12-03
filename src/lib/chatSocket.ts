@@ -1,7 +1,7 @@
 // DM の新着を WebSocket で受け取る（バックエンドの internal/httpapi/chatsocket.go）。
 // 送信は今まで通り REST。ここは「届く」ほうだけを受け持つ。
 // 切れたら少しずつ間隔を空けてつなぎ直す。つながらない間は、新着確認（ポーリング）がそのまま働く。
-import type { Message } from "./api";
+import type { Message, Presence } from "./api";
 
 export type SocketState = "connecting" | "live" | "offline";
 
@@ -9,6 +9,10 @@ export interface ChatSocketOptions {
   url: string; // wss://…/api/v1/conversations/{id}/ws
   token: () => Promise<string | null>;
   onMessage: (m: Message) => void;
+  /** 相手が会話を読んだ（既読の表示を進める） */
+  onRead?: (readAt: string) => void;
+  /** 相手のオンライン表示が変わった */
+  onPresence?: (p: Presence) => void;
   onState: (s: SocketState) => void;
   /** つながる（ready が来る）たびに呼ぶ。切れていた間の分を取りに行くのに使う */
   onReady?: () => void;
@@ -72,7 +76,7 @@ export function openChatSocket(o: ChatSocketOptions): { close(): void } {
       if (sock.readyState === WS.OPEN) sock.send(JSON.stringify({ token }));
     };
     sock.onmessage = (ev) => {
-      let msg: { type?: string; message?: Message };
+      let msg: { type?: string; message?: Message; readAt?: string; online?: boolean; lastSeenAt?: string };
       try {
         msg = JSON.parse(String(ev.data)) as typeof msg;
       } catch {
@@ -84,6 +88,10 @@ export function openChatSocket(o: ChatSocketOptions): { close(): void } {
         o.onReady?.();
       } else if (msg.type === "message" && msg.message) {
         o.onMessage(msg.message);
+      } else if (msg.type === "read" && msg.readAt) {
+        o.onRead?.(msg.readAt);
+      } else if (msg.type === "presence" && typeof msg.online === "boolean") {
+        o.onPresence?.({ online: msg.online, lastSeenAt: msg.lastSeenAt });
       }
     };
     sock.onclose = (ev) => {

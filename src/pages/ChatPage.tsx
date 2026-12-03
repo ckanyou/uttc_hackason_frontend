@@ -1,19 +1,35 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createLazyRoute, Link, Navigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, apiOrigin, ApiError, idToken, type Conversation } from "../lib/api";
+import { api, apiOrigin, ApiError, idToken, type Conversation, type Presence } from "../lib/api";
 import { openChatSocket, socketUrl, type SocketState } from "../lib/chatSocket";
 import { lastConfirmedId, mergeMessages, startPolling, type ChatMessage } from "../lib/chat";
 import { itemQuery, userQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { record } from "../lib/perf";
-import { Negotiation } from "../components/Negotiation";
+import { NegotiationPanel } from "../components/NegotiationPanel";
+import { isRead, laterTime, presenceText } from "../lib/presence";
 import { blockedMessage } from "../components/Block";
 import { dateFmt, t } from "../lib/i18n";
 
 export const Route = createLazyRoute("/messages/$id")({ component: ChatPage });
 
 const timeFmt = () => dateFmt({ hour: "2-digit", minute: "2-digit" });
+
+// この画面だけの見た目（初回の HTML に入れないよう、ここに置く）。広い画面では右に AI の相談欄を並べる
+const css = `
+main:has(.chat-wrap){max-width:1240px}
+.chat-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.nego-panel{display:none;flex-direction:column;gap:8px;overflow-y:auto}
+.nego-panel.open{display:flex;border-top:1px solid var(--c-line);padding-top:12px}
+.nego-chat{display:flex;flex-direction:column;gap:8px;min-height:80px}
+.nego-panel input{padding:8px;font:inherit;font-size:16px;border:1px solid var(--c-line);border-radius:8px;background:var(--c-bg);color:inherit}
+.presence-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+@media (min-width:1000px){
+  .chat-wrap{grid-template-columns:minmax(0,1fr) 380px}
+  .nego-panel,.nego-panel.open{display:flex;height:calc(100dvh - 88px);border-top:0;padding:0 0 0 16px;border-left:1px solid var(--c-line)}
+  .nego-toggle{display:none}
+}`;
 const MAX_LEN = 1000;
 
 function ChatPage() {
@@ -40,6 +56,14 @@ function Chat({ id, myId }: { id: string; myId: string }) {
   messagesRef.current = messages;
   const pollerRef = useRef<ReturnType<typeof startPolling> | null>(null);
   const [live, setLive] = useState<SocketState>("connecting");
+  const [partner, setPartner] = useState<Presence | null>(null);
+  const [readAt, setReadAt] = useState<string | undefined>(undefined); // 相手が最後に読んだ時刻
+  const [panelOpen, setPanelOpen] = useState(false); // 狭い画面での AI 相談欄
+  const [, setNow] = useState(0);
+  useEffect(() => {
+    const h = setInterval(() => setNow(Date.now()), 60_000); // 「◯分前」を進める
+    return () => clearInterval(h);
+  }, []);
 
   // 最初の読み込みと、新着の確認。画面を離れたらすべて止める。
   useEffect(() => {
@@ -49,11 +73,16 @@ function Chat({ id, myId }: { id: string; myId: string }) {
       .then((v) => {
         setConv(v.conversation);
         setMessages((prev) => mergeMessages(prev, v.messages));
+        if (v.partner) setPartner(v.partner);
+        setReadAt((cur) => laterTime(cur, v.partnerReadAt));
         void qc.invalidateQueries({ queryKey: ["conversations"] }); // 一覧の未読を消す
         void qc.invalidateQueries({ queryKey: ["badges"] }); // ヘッダーの数も
         pollerRef.current = startPolling({
           tick: async (signal) => {
             const v = await api.messages(id, lastConfirmedId(messagesRef.current), signal);
+            // 既読とオンライン表示は、WebSocket がつながっていないときもここで進める
+            if (v.partner) setPartner(v.partner);
+            setReadAt((cur) => laterTime(cur, v.partnerReadAt));
             if (v.messages.length === 0) return false;
             setMessages((prev) => mergeMessages(prev, v.messages));
             void qc.invalidateQueries({ queryKey: ["badges"] }); // 開いている会話の新着は読んだことになる
@@ -74,6 +103,8 @@ function Chat({ id, myId }: { id: string; myId: string }) {
         // 相手からの新着は、すぐ1回取りに行って既読にする（ヘッダーの未読の数が残らないように）
         if (m.senderId !== myIdRef.current) pollerRef.current?.now();
       },
+      onRead: (at) => setReadAt((cur) => laterTime(cur, at)),
+      onPresence: (p) => setPartner(p),
       onState: (s) => {
         setLive(s);
         pollerRef.current?.setLive(s === "live");
@@ -99,7 +130,14 @@ function Chat({ id, myId }: { id: string; myId: string }) {
 
   async function send(body: string, retryOf?: string) {
     const tmpId = retryOf ?? `tmp-${crypto.randomUUID()}`;
-    const tmp: ChatMessage = { id: tmpId, conversationId: id, senderId: myId, body, createdAt: new Date().toISOString(), pending: true };
+    const tmp: ChatMessage = {
+      id: tmpId,
+      conversationId: id,
+      senderId: myId,
+      body,
+      createdAt: new Date().toISOString(),
+      pending: true,
+    };
     stick.current = true;
     // 押した瞬間に自分の吹き出しを出す（サーバーの応答を待たない）
     setMessages((prev) => [...prev.filter((m) => m.id !== tmpId), tmp]);
@@ -107,7 +145,12 @@ function Chat({ id, myId }: { id: string; myId: string }) {
       const t0 = performance.now();
       const saved = await api.sendMessage(id, body);
       record("dm_deliver", performance.now() - t0, "/messages/$id");
-      setMessages((prev) => mergeMessages(prev.filter((m) => m.id !== tmpId), [saved]));
+      setMessages((prev) =>
+        mergeMessages(
+          prev.filter((m) => m.id !== tmpId),
+          [saved],
+        ),
+      );
       pollerRef.current?.poke();
     } catch (e) {
       setMessages((prev) => prev.map((m) => (m.id === tmpId ? { ...m, pending: false, failed: true } : m)));
@@ -135,79 +178,106 @@ function Chat({ id, myId }: { id: string; myId: string }) {
   if (!conv) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
 
   const len = [...text.trim()].length;
+  const draft = (d: string) => {
+    setText(d);
+    inputRef.current?.focus();
+  };
   return (
-    <div className="chat">
-      <div className="chat-head">
-        <Link to="/messages" className="muted">
-          {t("← 一覧")}
-        </Link>
-        <strong>{other.data?.nickname ?? "…"}</strong>
-        <span className="muted" title={live === "live" ? t("新着はすぐに届きます") : t("数秒ごとに新着を確認しています")} style={{ fontSize: 12, color: live === "live" ? "#4ade80" : undefined }}>
-          {live === "live" ? t("● リアルタイム") : live === "connecting" ? t("○ 接続中") : t("○ 自動更新")}
-        </span>
-        <Link to="/items/$id" params={{ id: conv.itemId }} className="chat-item muted">
-          {item.data?.title ?? t("商品を見る")}
-        </Link>
-      </div>
-      <ol
-        className="chat-list"
-        ref={listRef}
-        aria-live="polite"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-        }}
-      >
-        {messages.length === 0 && <li className="muted chat-empty">{t("最初のメッセージを送りましょう。")}</li>}
-        {messages.map((m) => (
-          <li key={m.id} className={`bubble ${m.senderId === myId ? "bubble-me" : "bubble-other"}`}>
-            {/* 本文はテキストとして描画する（HTML として解釈しない） */}
-            <span className="bubble-body">{m.body}</span>
-            <span className="bubble-meta">
-              {m.pending ? t("送信中…") : m.failed ? (
-                <button type="button" className="linkish" onClick={() => void send(m.body, m.id)}>
-                  {t("送信できませんでした・再送")}
-                </button>
-              ) : (
-                timeFmt().format(new Date(m.createdAt))
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {notice && (
-        <p role="alert" className="err-inline" style={{ margin: "8px 0" }}>
-          {notice}
-        </p>
-      )}
-      {item.data && (
-        <Negotiation
-          convId={id}
-          item={item.data}
-          isSeller={conv.sellerId === myId}
-          onDraft={(draft) => {
-            setText(draft);
-            inputRef.current?.focus();
+    <div className="chat-wrap">
+      <style>{css}</style>
+      <div className="chat">
+        <div className="chat-head">
+          <Link to="/messages" className="muted">
+            {t("← 一覧")}
+          </Link>
+          <strong>{other.data?.nickname ?? "…"}</strong>
+          {/* 相手がいまアプリを開いているか。新着の届き方（リアルタイムか数秒ごとか）は点にカーソルを合わせると分かる */}
+          <span
+            className="muted"
+            role="status"
+            title={live === "live" ? t("新着はすぐに届きます") : t("数秒ごとに新着を確認しています")}
+            style={{
+              fontSize: 12,
+              color: partner?.online ? "#4ade80" : undefined,
+            }}
+          >
+            <span
+              className="presence-dot"
+              aria-hidden="true"
+              style={{
+                background: partner?.online ? "#4ade80" : "var(--c-sub)",
+              }}
+            />
+            {partner ? presenceText(partner) : "…"}
+          </span>
+          <Link to="/items/$id" params={{ id: conv.itemId }} className="chat-item muted">
+            {item.data?.title ?? t("商品を見る")}
+          </Link>
+        </div>
+        <ol
+          className="chat-list"
+          ref={listRef}
+          aria-live="polite"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           }}
-        />
-      )}
-      <form className="chat-form" onSubmit={onSubmit}>
-        <textarea
-          ref={inputRef}
-          aria-label={t("メッセージ")}
-          rows={2}
-          value={text}
-          maxLength={MAX_LEN + 100}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={t("メッセージ（Enter で送信、Shift+Enter で改行）")}
-        />
-        <button className="btn" type="submit" disabled={len === 0 || len > MAX_LEN}>
-          {t("送信")}
+        >
+          {messages.length === 0 && <li className="muted chat-empty">{t("最初のメッセージを送りましょう。")}</li>}
+          {messages.map((m) => (
+            <li key={m.id} className={`bubble ${m.senderId === myId ? "bubble-me" : "bubble-other"}`}>
+              {/* 本文はテキストとして描画する（HTML として解釈しない） */}
+              <span className="bubble-body">{m.body}</span>
+              <span className="bubble-meta">
+                {m.pending ? (
+                  t("送信中…")
+                ) : m.failed ? (
+                  <button type="button" className="linkish" onClick={() => void send(m.body, m.id)}>
+                    {t("送信できませんでした・再送")}
+                  </button>
+                ) : (
+                  <>
+                    {m.senderId === myId && isRead(m.createdAt, readAt) && <span style={{ marginRight: 4 }}>{t("既読")}</span>}
+                    {timeFmt().format(new Date(m.createdAt))}
+                  </>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+        {notice && (
+          <p role="alert" className="err-inline" style={{ margin: "8px 0" }}>
+            {notice}
+          </p>
+        )}
+        <button type="button" className="btn btn-sub nego-toggle" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} style={{ margin: "8px 0" }}>
+          {panelOpen ? t("AI の相談を閉じる") : t("AI に値下げ交渉を相談")}
         </button>
-      </form>
-      {len > MAX_LEN && <span className="err-inline">{t("1000文字までです（{n}文字）", { n: len })}</span>}
-      <p className="muted chat-note">{t("連絡先の交換や、アプリの外での支払いはしないでください。")}</p>
+        <form className="chat-form" onSubmit={onSubmit}>
+          <textarea
+            ref={inputRef}
+            aria-label={t("メッセージ")}
+            rows={2}
+            value={text}
+            maxLength={MAX_LEN + 100}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={t("メッセージ（Enter で送信、Shift+Enter で改行）")}
+          />
+          <button className="btn" type="submit" disabled={len === 0 || len > MAX_LEN}>
+            {t("送信")}
+          </button>
+        </form>
+        {len > MAX_LEN && <span className="err-inline">{t("1000文字までです（{n}文字）", { n: len })}</span>}
+        <p className="muted chat-note">{t("連絡先の交換や、アプリの外での支払いはしないでください。")}</p>
+      </div>
+      <div className={`nego-panel${panelOpen ? " open" : ""}`}>
+        {item.data ? (
+          <NegotiationPanel convId={id} item={item.data} isSeller={conv.sellerId === myId} onDraft={draft} />
+        ) : (
+          <div className="skel" aria-busy="true" />
+        )}
+      </div>
     </div>
   );
 }
