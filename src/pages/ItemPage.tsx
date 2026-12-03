@@ -75,6 +75,16 @@ function ItemPage() {
         )}
         {it.sellerId && <SellerLink id={it.sellerId} />}
         {it.description && <p style={{ whiteSpace: "pre-wrap" }}>{it.description}</p>}
+        {it.tags && it.tags.length > 0 && (
+          <nav className="chips" aria-label={t("タグ")}>
+            {it.tags.map((tag) => (
+              // 同じタグ（表記ゆれ込み）の商品の一覧へ
+              <Link key={tag} to="/" search={{ tag }} className="chip">
+                #{tag}
+              </Link>
+            ))}
+          </nav>
+        )}
         <div style={{ margin: "24px 0" }}>
           {auction ? (
             <AuctionPanel item={it} meId={me.data?.id} loggedIn={auth.status !== "out"} />

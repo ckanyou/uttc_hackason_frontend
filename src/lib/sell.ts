@@ -24,6 +24,7 @@ export interface SellForm {
   /** 売り方。省略は定額。オークションでは price が開始価格 */
   saleType?: SaleType;
   auctionMinutes?: number;
+  tags?: string[];
 }
 
 export type SellErrors = Partial<Record<keyof SellForm, string>>;
@@ -66,6 +67,7 @@ export function toNewItem(f: SellForm): NewItem {
     thumbnail: f.thumbnail ?? "",
     shippingPayer: f.shippingPayer,
     shippingMethod: f.shippingMethod,
+    tags: f.tags ?? [],
     ...(f.saleType === "auction" ? { saleType: "auction" as const, auctionMinutes: f.auctionMinutes ?? 1440 } : { saleType: "fixed" as const }),
   };
 }

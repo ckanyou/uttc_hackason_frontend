@@ -3,6 +3,8 @@
 export interface SearchParams {
   q?: string;
   category?: string;
+  /** タグで絞り込む（表記ゆれはサーバーがそろえる） */
+  tag?: string;
   min?: number;
   max?: number;
   onSale?: boolean;
@@ -25,6 +27,8 @@ export function parseSearch(input: object): SearchParams {
   const q = typeof raw.q === "string" ? raw.q.normalize("NFKC").trim().slice(0, 100) : "";
   if (q) out.q = q;
   if (typeof raw.category === "string" && ID.test(raw.category)) out.category = raw.category;
+  const tag = typeof raw.tag === "string" ? raw.tag.normalize("NFKC").replace(/^#+/, "").trim().slice(0, 20) : "";
+  if (tag) out.tag = tag;
   const min = price(raw.min);
   const max = price(raw.max);
   if (min) out.min = min;
@@ -40,6 +44,7 @@ export function toApiQuery(p: SearchParams, cursor?: string, exclude?: string): 
   const qs = new URLSearchParams();
   if (p.q) qs.set("q", p.q);
   if (p.category) qs.set("category", p.category);
+  if (p.tag) qs.set("tag", p.tag);
   if (p.min) qs.set("min", String(p.min));
   if (p.max) qs.set("max", String(p.max));
   if (p.onSale) qs.set("onSale", "1");

@@ -81,7 +81,7 @@ function SearchView({ search }: { search: SearchParams }) {
 
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const catName = categories.data?.find((c) => c.id === search.category)?.name;
-  const heading = search.q ? t("「{q}」の検索結果", { q: search.q }) : catName ? t(catName) : isFiltered(search) ? t("絞り込み結果") : t("新着の商品");
+  const heading = search.q ? t("「{q}」の検索結果", { q: search.q }) : search.tag ? t("タグ「{tag}」の商品", { tag: search.tag }) : catName ? t(catName) : isFiltered(search) ? t("絞り込み結果") : t("新着の商品");
 
   return (
     <>
@@ -108,7 +108,17 @@ function SearchView({ search }: { search: SearchParams }) {
 
       {!isFiltered(search) && <Recommendations />}
 
-      <h1>{heading}</h1>
+      <h1>
+        {heading}
+        {search.tag && (
+          <>
+            {" "}
+            <button type="button" className="linkish" onClick={() => set({ tag: undefined })}>
+              {t("タグを外す")}
+            </button>
+          </>
+        )}
+      </h1>
       {q.isPending ? (
         <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />
       ) : q.isError ? (
