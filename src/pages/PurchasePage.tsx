@@ -7,6 +7,7 @@ import { useMe } from "../lib/useAuth";
 import { formatPrice, safeImageUrl } from "../lib/format";
 import { methodLabel, payerLabel, PAYMENTS, PREFECTURES } from "../lib/labels";
 import { addressErrors, type AddressErrors } from "../lib/address";
+import { SimilarItems } from "../components/SimilarItems";
 import { blockedMessage } from "../components/Block";
 import { t } from "../lib/i18n";
 
@@ -75,7 +76,7 @@ function PurchasePage() {
     },
   });
 
-  if (done) return <PurchaseDone title={q.data?.title ?? t("商品")} price={done.price} />;
+  if (done) return <PurchaseDone id={id} title={q.data?.title ?? t("商品")} price={done.price} />;
   if (auth.status === "out" || (auth.status === "in" && me.data === null)) {
     return <Navigate to="/login" search={{ next: `/items/${id}/purchase` }} replace />;
   }
@@ -215,7 +216,7 @@ const doneMark = {
 } as const;
 
 /** 購入の完了。ここで購入の流れは終わりで、ほかの画面に移ってよいことをはっきり示す。 */
-function PurchaseDone({ title, price }: { title: string; price: number }) {
+function PurchaseDone({ id, title, price }: { id: string; title: string; price: number }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []); // 読み上げでも完了がすぐ分かるように
   return (
@@ -240,6 +241,8 @@ function PurchaseDone({ title, price }: { title: string; price: number }) {
           {t("さがすに戻る")}
         </Link>
       </div>
+      {/* 買った直後は関心がはっきりしているので、似た商品を見せる（タグ・カテゴリ・価格・MerRec のモデル） */}
+      <SimilarItems itemId={id} title={t("「{title}」を買った人へのおすすめ", { title })} />
     </section>
   );
 }
