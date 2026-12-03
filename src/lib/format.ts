@@ -1,4 +1,4 @@
-import { numberFmt } from "./i18n";
+import { numberFmt, t } from "./i18n";
 
 const YEN = { style: "currency", currency: "JPY" } as const;
 
@@ -54,4 +54,23 @@ export function installCdnFallback(doc: Document = document) {
     },
     true, // 画像の error は泡立たないので、捕まえる段階で受け取る
   );
+}
+
+/** オークションの残り時間（「2日」「3時間」「12分」「45秒」）。終わっていれば null */
+export function remaining(endsAt: string | undefined, now = Date.now()): { n: number; unit: "日" | "時間" | "分" | "秒" } | null {
+  if (!endsAt) return null;
+  const s = Math.floor((Date.parse(endsAt) - now) / 1000);
+  if (!(s > 0)) return null;
+  if (s >= 86400) return { n: Math.floor(s / 86400), unit: "日" };
+  if (s >= 3600) return { n: Math.floor(s / 3600), unit: "時間" };
+  if (s >= 60) return { n: Math.floor(s / 60), unit: "分" };
+  return { n: s, unit: "秒" };
+}
+
+/** 残り時間の表示。終わっていれば「終了」 */
+export function remainingLabel(endsAt: string | undefined, now = Date.now()): string {
+  const r = remaining(endsAt, now);
+  if (!r) return t("終了");
+  const n = { n: r.n };
+  return r.unit === "日" ? t("残り {n}日", n) : r.unit === "時間" ? t("残り {n}時間", n) : r.unit === "分" ? t("残り {n}分", n) : t("残り {n}秒", n);
 }

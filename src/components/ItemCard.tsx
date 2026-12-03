@@ -1,7 +1,8 @@
 import { memo } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ItemSummary } from "../lib/api";
-import { formatPrice, safeImageUrl } from "../lib/format";
+import { formatPrice, remainingLabel, safeImageUrl } from "../lib/format";
+import { t } from "../lib/i18n";
 
 interface Props {
   item: ItemSummary;
@@ -31,7 +32,17 @@ export const ItemCard = memo(function ItemCard({ item, priority = false }: Props
       <div className="card-body">
         <p className="card-title">{item.title}</p>
         <span className="price">{formatPrice(item.price)}</span>
+        {item.auction && <AuctionTag endsAt={item.endsAt} bids={item.bidCount ?? 0} />}
       </div>
     </Link>
   );
 });
+
+/** 一覧のオークションの印：「入札 3件・残り 2時間」。終了後は「終了」 */
+function AuctionTag({ endsAt, bids }: { endsAt?: string; bids: number }) {
+  return (
+    <span className="muted auction-tag">
+      {t("オークション")}・{t("入札 {n}件", { n: bids })}・{remainingLabel(endsAt)}
+    </span>
+  );
+}
