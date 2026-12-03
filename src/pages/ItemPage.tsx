@@ -15,6 +15,7 @@ import { CheapWarning } from "../components/SellEstimate";
 import { Report } from "../components/Report";
 import { blockedMessage } from "../components/Block";
 import { AuctionPanel } from "../components/AuctionPanel";
+import { SimilarItems } from "../components/SimilarItems";
 
 export const Route = createLazyRoute("/items/$id")({ component: ItemPage });
 
@@ -139,6 +140,7 @@ function ItemPage() {
             <AskAI itemId={id} onAskSeller={me.data && it.sellerId !== me.data.id ? () => ask.mutate() : undefined} />
           )}
           <Comments itemId={id} meId={me.data?.id} sellerId={it.sellerId} canPost={onSale} />
+          <SimilarItems itemId={id} title={t("こちらもおすすめ")} />
         </div>
       )}
     </article>

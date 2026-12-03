@@ -129,6 +129,9 @@ export interface NewItem {
   tags?: string[];
 }
 
+/** 似た商品。reason は選んだ理由（tag: タグが近い / category: 同じカテゴリ） */
+export type SimilarItem = ItemSummary & { reason: "tag" | "category" };
+
 export interface TagCount {
   label: string;
   count: number;
@@ -531,6 +534,9 @@ export const api = {
   notifications: (signal?: AbortSignal) =>
     request<{ notifications: Notification[] }>("/api/v1/notifications", { signal }).then((r) => r.notifications),
   readNotifications: () => request<void>("/api/v1/notifications/read", { method: "POST" }),
+  /** 似た商品（購入後・商品ページの下の「こちらもおすすめ」）。ログインは任意 */
+  similar: (id: string, signal?: AbortSignal) =>
+    request<{ items: SimilarItem[] }>(`/api/v1/items/${encodeURIComponent(id)}/similar`, { signal }).then((r) => r.items),
   /** タグの入力補完・人気のタグ（表記ゆれはサーバーがそろえる） */
   tags: (q: string, signal?: AbortSignal) =>
     request<{ tags: TagCount[] }>(`/api/v1/tags?${new URLSearchParams({ q })}`, { signal, auth: false }).then((r) => r.tags),

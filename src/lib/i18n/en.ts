@@ -591,4 +591,9 @@ export const en: Record<string, string> = {
   "すべて追加": "Add all",
   "タグ「{tag}」の商品": "Items tagged \"{tag}\"",
   "タグを外す": "Clear tag",
+  // 似た商品
+  "タグが近い": "Similar tags",
+  "同じカテゴリ": "Same category",
+  "「{title}」を買った人へのおすすめ": "Recommended for buyers of \"{title}\"",
+  "こちらもおすすめ": "You may also like",
 };
