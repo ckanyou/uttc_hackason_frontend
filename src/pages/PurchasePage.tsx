@@ -44,7 +44,8 @@ function PurchasePage() {
   }, [last.data, edited]);
 
   const buy = useMutation({
-    mutationFn: () => api.purchase(id, { paymentMethod: payment as PaymentMethod, shippingAddress: addr }),
+    // 画面に出している価格も送る。開いた後に値上げされていたら、サーバーが 409 price_changed で止める
+    mutationFn: () => api.purchase(id, { paymentMethod: payment as PaymentMethod, shippingAddress: addr, expectedPrice: q.data?.price }),
     onSuccess: (tx) => {
       try {
         localStorage.setItem(LAST_KEY, payment);
@@ -62,6 +63,14 @@ function PurchasePage() {
         409: t("この商品はすでに売れました。"),
       };
       if (e instanceof ApiError && e.code === "blocked") return setError(blockedMessage());
+      if (e instanceof ApiError && e.code === "price_changed") {
+        void queryClient.invalidateQueries({ queryKey: ["item", id] }); // 新しい価格を出し直す
+        return setError(t("価格が変わりました。新しい価格を確かめてから、もう一度購入してください。"));
+      }
+      if (e instanceof ApiError && e.code === "auction_ended") return setError(t("このオークションは終了しました。"));
+      if (e instanceof ApiError && e.status === 403 && q.data?.auction) return setError(t("落札した人だけが購入できます。"));
+      if (e instanceof ApiError && e.status === 409 && q.data?.auction && !q.data.auction.ended)
+        return setError(t("オークションの終了後に、落札した人だけが購入できます。"));
       setError((e instanceof ApiError && msg[e.status]) || t("購入できませんでした。時間をおいて再度お試しください。"));
     },
   });
@@ -74,6 +83,15 @@ function PurchasePage() {
   if (!q.data || !me.data) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
   const it = q.data;
   if (it.sellerId && it.sellerId === me.data.id) return <p className="err">{t("自分の商品は購入できません。")}</p>;
+  const a = it.auction;
+  // オークションは、終了後に落札者だけが落札額で買える
+  if (a && !(a.ended && a.topBidderId === me.data.id)) {
+    return (
+      <p className="err">
+        {t("オークションの終了後に、落札した人だけが購入できます。")} <Link to="/items/$id" params={{ id }}>{t("商品に戻る")}</Link>
+      </p>
+    );
+  }
   const onSale = it.status === "on_sale";
   const img = safeImageUrl(it.thumbnail ?? it.images?.[0] ?? "");
   const errs: AddressErrors = addressErrors(addr);

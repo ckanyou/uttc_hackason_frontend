@@ -31,6 +31,12 @@ const text: Record<Notification["type"], (n: Notification) => string> = {
       prev: formatPrice(n.prevPrice ?? 0),
       price: formatPrice(n.price ?? 0),
     }),
+  bid: (n) => t("「{item}」に {price} の入札がありました", { item: n.itemTitle ?? t("商品"), price: formatPrice(n.price ?? 0) }),
+  outbid: (n) => t("「{item}」で {price} の入札があり、最高額ではなくなりました", { item: n.itemTitle ?? t("商品"), price: formatPrice(n.price ?? 0) }),
+  auction_won: (n) => t("「{item}」を {price} で落札しました。購入手続きをしてください", { item: n.itemTitle ?? t("商品"), price: formatPrice(n.price ?? 0) }),
+  auction_sold: (n) =>
+    t("「{item}」が {who} さんに {price} で落札されました", { item: n.itemTitle ?? t("商品"), who: n.actorNickname ?? t("誰か"), price: formatPrice(n.price ?? 0) }),
+  auction_unsold: (n) => t("「{item}」のオークションは入札なしで終了しました。編集から出品し直せます", { item: n.itemTitle ?? t("商品") }),
 };
 
 function NotificationsPage() {

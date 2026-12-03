@@ -11,7 +11,35 @@ export interface ItemSummary {
   thumbnail: string;
   likeCount: number;
   createdAt: string;
+  /** オークションなら true。endsAt は終了時刻、bidCount は入札数 */
+  auction?: boolean;
+  endsAt?: string;
+  bidCount?: number;
 }
+
+export type SaleType = "fixed" | "auction";
+
+/** オークションの状態。price（商品の価格）が今の最高額 */
+export interface Auction {
+  startPrice: number;
+  endsAt: string;
+  bidCount: number;
+  topBidderId?: string;
+  ended: boolean;
+  minNextBid: number;
+}
+
+export interface Bid {
+  id: string;
+  amount: number;
+  createdAt: string;
+  /** 入札者の名前の頭1文字＋伏せ字 */
+  bidder: string;
+  mine: boolean;
+}
+
+/** 出品できるオークションの期間（分） */
+export const AUCTION_MINUTES = [10, 60, 1440, 4320, 10080] as const;
 
 export type Item = {
   id: string;
@@ -26,6 +54,8 @@ export type Item = {
   images: string[];
   /** 一覧用の小さい画像（無ければ一覧は images[0]） */
   thumbnail?: string;
+  saleType?: SaleType;
+  auction?: Auction;
   createdAt: string;
   updatedAt: string;
 } & Shipping;
@@ -90,6 +120,9 @@ export interface NewItem {
   thumbnail?: string;
   shippingPayer: ShippingPayer;
   shippingMethod: ShippingMethod;
+  /** 省略時は定額。auction のときは auctionMinutes が必要（price は開始価格） */
+  saleType?: SaleType;
+  auctionMinutes?: number;
 }
 
 /** 値下げ交渉の提案。action は買い手なら propose / wait、売り手なら accept / counter / decline / wait */
@@ -210,7 +243,12 @@ export type NotificationType =
   | "like" | "comment" | "purchase" | "review" | "cancel" | "shipped" | "received"
   | "hidden" // 自分の出品が、複数の人からの通報で非公開になった
   | "price_drop" // いいねした商品が値下げされた
-  | "new_item"; // フォローしている人が出品した
+  | "new_item" // フォローしている人が出品した
+  | "bid" // 自分のオークションに入札があった
+  | "outbid" // 自分より高い入札があった
+  | "auction_won" // 落札した
+  | "auction_sold" // 自分のオークションが落札された
+  | "auction_unsold"; // 自分のオークションが入札なしで終わった
 
 export interface Notification {
   id: string;
@@ -284,6 +322,8 @@ export type PaymentMethod = "card" | "convenience" | "carrier" | "bank" | "cash"
 export interface PurchaseInput {
   paymentMethod: PaymentMethod;
   shippingAddress: ShippingAddress;
+  /** 画面に出していた価格。サーバーの価格と違えば 409 price_changed で止まる */
+  expectedPrice?: number;
 }
 
 export interface Transaction {
@@ -494,6 +534,12 @@ export const api = {
   recommendations: (signal?: AbortSignal) => request<Recommendations>("/api/v1/recommendations", { signal }),
   myAddress: (signal?: AbortSignal) =>
     request<{ address: ShippingAddress | null }>("/api/v1/users/me/address", { signal }).then((r) => r.address),
+  /** 入札（ログイン必須）。返り値は入札後の商品 */
+  placeBid: (id: string, amount: number) =>
+    request<Item>(`/api/v1/items/${encodeURIComponent(id)}/bids`, { method: "POST", body: { amount } }),
+  /** 入札の履歴（高い順・最大20件） */
+  listBids: (id: string, signal?: AbortSignal) =>
+    request<{ bids: Bid[] }>(`/api/v1/items/${encodeURIComponent(id)}/bids`, { signal }).then((r) => r.bids),
   purchase: (id: string, body: PurchaseInput) =>
     request<Transaction>(`/api/v1/items/${encodeURIComponent(id)}/purchase`, { method: "POST", body }),
 };

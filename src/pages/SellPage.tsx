@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Condition, type Item, type ItemCheck, type ShippingMethod, type ShippingPayer } from "../lib/api";
+import { api, ApiError, AUCTION_MINUTES, type Condition, type Item, type ItemCheck, type SaleType, type ShippingMethod, type ShippingPayer } from "../lib/api";
 import { categoriesQuery } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
 import { CONDITIONS, METHODS, PAYERS } from "../lib/labels";
@@ -48,6 +48,9 @@ export function SellFormView({ initial }: { initial?: Item }) {
   // 配送の取り決め（新しい出品の既定は送料込み・匿名配送）
   const [shippingPayer, setPayer] = useState<ShippingPayer>(initial?.shippingPayer ?? "seller");
   const [shippingMethod, setMethod] = useState<ShippingMethod>(initial?.shippingMethod ?? (initial ? "undecided" : "anonymous"));
+  // 売り方（定額 / オークション）。オークションの価格欄は開始価格になる
+  const [saleType, setSaleType] = useState<SaleType>(initial?.saleType ?? "fixed");
+  const [auctionMinutes, setAuctionMinutes] = useState(1440);
   // ほかのサイトの相場。届いたら価格の提案はこちらを優先する（このアプリの中の似た商品より広く参考にできる）
   const [market, setMarket] = useState<MarketPrice | null>(null);
   const marketRef = useRef<MarketPrice | null>(null);
@@ -88,7 +91,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
   }, []);
 
   const form: SellForm = {
-    title, description, categoryId, condition, price, shippingPayer, shippingMethod,
+    title, description, categoryId, condition, price, shippingPayer, shippingMethod, saleType, auctionMinutes,
     images: slots.filter((s) => s.status === "done").map((s) => s.url!),
     thumbnail: slots.find((s) => s.status === "done")?.thumb,
   };
@@ -298,7 +301,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
           : err instanceof ApiError && err.status === 429
             ? t("短時間に出品しすぎです。少し待ってから再度お試しください。")
             : err instanceof ApiError && err.status === 409
-              ? t("この商品は購入されたため、変更できなくなりました。")
+              ? t("購入または入札があったため、変更できなくなりました。")
               : t("保存できませんでした。時間をおいて再度お試しください。"),
       );
       setSubmitting(false);
@@ -430,8 +433,34 @@ export function SellFormView({ initial }: { initial?: Item }) {
       {aiHint("condition")}
       {show("condition")}
 
+      <fieldset className="sale-type">
+        <legend>{t("売り方")}</legend>
+        <label>
+          <input type="radio" name="saleType" checked={saleType === "fixed"} onChange={() => setSaleType("fixed")} /> {t("定額で売る")}
+        </label>{" "}
+        <label>
+          <input type="radio" name="saleType" checked={saleType === "auction"} onChange={() => setSaleType("auction")} /> {t("オークション")}
+        </label>
+        {saleType === "auction" && (
+          <p>
+            <label>
+              {t("期間")}{" "}
+              <select value={auctionMinutes} onChange={(e) => setAuctionMinutes(Number(e.target.value))}>
+                {AUCTION_MINUTES.map((m) => (
+                  <option key={m} value={m}>
+                    {m === 10 ? t("10分") : m === 60 ? t("1時間") : m === 1440 ? t("1日") : m === 4320 ? t("3日") : t("7日")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <br />
+            <span className="muted">{t("いちばん高く入札した人が、終了後に落札額で購入できます。入札が入ると編集・取り下げはできません。")}</span>
+          </p>
+        )}
+      </fieldset>
+
       <label htmlFor="price">
-        {t("価格")} <span className="muted">{t("（300〜9,999,999円）")}</span>
+        {saleType === "auction" ? t("開始価格") : t("価格")} <span className="muted">{t("（300〜9,999,999円）")}</span>
       </label>
       <input
         id="price"

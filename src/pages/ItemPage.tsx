@@ -14,12 +14,18 @@ import { t } from "../lib/i18n";
 import { CheapWarning } from "../components/SellEstimate";
 import { Report } from "../components/Report";
 import { blockedMessage } from "../components/Block";
+import { AuctionPanel } from "../components/AuctionPanel";
 
 export const Route = createLazyRoute("/items/$id")({ component: ItemPage });
 
 function ItemPage() {
   const { id } = Route.useParams();
-  const q = useQuery({ ...itemQuery(id), placeholderData: () => itemPlaceholder(id) });
+  const q = useQuery({
+    ...itemQuery(id),
+    placeholderData: () => itemPlaceholder(id),
+    // 開催中のオークションは5秒ごとに取り直し、ほかの人の入札をすぐ反映する（画面が隠れている間は止まる）
+    refetchInterval: (qq) => (qq.state.data?.auction && !qq.state.data.auction.ended ? 5000 : false),
+  });
   const [message, setMessage] = useState<string | null>(null);
   const { auth, me } = useMe();
   const navigate = useNavigate();
@@ -40,6 +46,7 @@ function ItemPage() {
   const images = (it.images ?? []).map(safeImageUrl).filter((u): u is string => !!u); // API が null を返しても落ちない
   const onSale = it.status === "on_sale";
   const mine = !!me.data && it.sellerId === me.data.id;
+  const auction = it.saleType === "auction" && it.auction;
   return (
     <article className="detail">
       <Gallery images={images} title={it.title} sold={!onSale} />
@@ -69,7 +76,9 @@ function ItemPage() {
         {it.sellerId && <SellerLink id={it.sellerId} />}
         {it.description && <p style={{ whiteSpace: "pre-wrap" }}>{it.description}</p>}
         <div style={{ margin: "24px 0" }}>
-          {auth.status === "out" ? (
+          {auction ? (
+            <AuctionPanel item={it} meId={me.data?.id} loggedIn={auth.status !== "out"} />
+          ) : auth.status === "out" ? (
             <Link to="/login" search={{ next: `/items/${id}` }} className="btn">
               {t("ログインして購入")}
             </Link>
@@ -108,7 +117,7 @@ function ItemPage() {
         )}
         {me.data && it.sellerId && !mine && <Report targetType="item" targetId={id} />}
       </div>
-      {mine && onSale && <SellerControls id={id} />}
+      {mine && onSale && !(auction && auction.bidCount > 0) && <SellerControls id={id} />}
       {it.description !== undefined && it.sellerId && (
         <div className="detail-full">
           {auth.status === "out" ? (
