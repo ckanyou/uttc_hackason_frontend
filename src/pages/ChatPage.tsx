@@ -260,7 +260,7 @@ function Chat({ id, myId }: { id: string; myId: string }) {
           </p>
         )}
         <button type="button" className="btn btn-sub nego-toggle" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} style={{ margin: "8px 0" }}>
-          {panelOpen ? t("AI の相談を閉じる") : t("AI に値下げ交渉を相談")}
+          {panelOpen ? t("AI の相談を閉じる") : conv.sellerId === myId ? t("AI に返事の仕方を相談") : t("AI に値下げ交渉を相談")}
         </button>
         <form className="chat-form" onSubmit={onSubmit}>
           <textarea

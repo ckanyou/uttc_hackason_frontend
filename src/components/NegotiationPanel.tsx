@@ -4,7 +4,8 @@ import { api, ApiError, type ChatTurn, type Item, type NegotiationPlan, type Pla
 import { formatPrice } from "../lib/format";
 import { t } from "../lib/i18n";
 
-const kindLabel = (k: PlanOption["kind"]) => (k === "bold" ? t("強気") : k === "balanced" ? t("バランス") : t("確実"));
+const kindLabel = (k: PlanOption["kind"]) =>
+  k === "bold" ? t("強気") : k === "balanced" ? t("バランス") : k === "safe" ? t("確実") : k === "keep" ? t("価格を守る") : k === "small" ? t("少しだけ譲る") : t("最終ライン");
 
 /** 成功率の色（低い・中くらい・高い） */
 const probColor = (p: number) => (p >= 0.7 ? "#16a34a" : p >= 0.4 ? "#ca8a04" : "#dc2626");
@@ -42,7 +43,6 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   const turns = hist.data ?? [];
   const [pending, setPending] = useState<string | null>(null); // 答えを待っている質問
   const [text, setText] = useState("");
-  const [changed, setChanged] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const chat = useMutation({
@@ -53,19 +53,6 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   const clear = useMutation({
     mutationFn: () => api.clearNegotiationHistory(convId),
     onSuccess: () => qc.setQueryData<ChatTurn[]>(histKey, []),
-  });
-  const reprice = useMutation({
-    mutationFn: (price: number) =>
-      api.updateItem(item.id, {
-        categoryId: item.categoryId, title: item.title, description: item.description, price,
-        condition: item.condition as never, images: item.images, thumbnail: item.thumbnail ?? "",
-        shippingPayer: item.shippingPayer ?? "seller", shippingMethod: item.shippingMethod ?? "undecided",
-      }),
-    onSuccess: (it) => {
-      qc.setQueryData(["item", it.id], it);
-      void qc.invalidateQueries({ queryKey: ["items"] });
-      setChanged(it.price);
-    },
   });
 
   // 新しい発言が来たら、相談の欄のいちばん下まで送る（欄の中だけが動く）。
@@ -94,8 +81,9 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
     e.preventDefault();
     send(text);
   };
+  // 売り手はなるべく値下げしない方向の質問、買い手は無理のない頼み方の質問
   const quick = isSeller
-    ? [t("この希望額は受けるべき？"), t("断るときの言い方は？"), t("いくらまでなら下げてもいい？")]
+    ? [t("値下げせずに丁寧に断る言い方は？"), t("この価格が妥当だと伝えたい"), t("値下げの代わりにできることは？")]
     : [t("いくらで頼むのがいい？"), t("この価格は相場より高い？"), t("丁寧な頼み方を考えて")];
   // AI が「」で示した送る文の下書き（短い引用は質問の言い直しなので対象にしない）
   const quote = (s: string) => s.match(/「([^」]{15,})」/)?.[1];
@@ -103,17 +91,16 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   return (
     <aside aria-label={t("値下げ交渉の相談")} className="nego-inner">
       <div className="nego-top">
-        <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>{t("AI に値下げ交渉を相談")}</h2>
+        <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>{isSeller ? t("AI に返事の仕方を相談") : t("AI に値下げ交渉を相談")}</h2>
         {auction ? (
           <p className="muted">{t("オークションの商品は値下げ交渉ではなく入札で決まります。")}</p>
         ) : (
           <>
             <button type="button" className="btn btn-ai" disabled={planQ.isFetching} onClick={() => void planQ.refetch()} style={{ width: "100%" }}>
-              {planQ.isFetching ? t("相場を調べています…") : plan ? t("相場と案を取り直す") : t("相場と3つの案を見る")}
+              {planQ.isFetching ? t("相場を調べています…") : plan ? t("相場と案を取り直す") : isSeller ? t("相場と返事の案を見る") : t("相場と3つの案を見る")}
             </button>
             {planQ.isError && !planQ.isFetching && <p className="err-inline" role="alert">{errText(planQ.error)}</p>}
-            {plan && <PlanView plan={plan} isSeller={isSeller} onDraft={onDraft} onReprice={(p) => reprice.mutate(p)} repricing={reprice.isPending} changed={changed} />}
-            {reprice.isError && <p className="err-inline">{t("変更できませんでした。")}</p>}
+            {plan && <PlanView plan={plan} isSeller={isSeller} onDraft={onDraft} />}
           </>
         )}
       </div>
@@ -174,9 +161,7 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   );
 }
 
-function PlanView({ plan, isSeller, onDraft, onReprice, repricing, changed }: {
-  plan: NegotiationPlan; isSeller: boolean; onDraft: (s: string) => void; onReprice: (p: number) => void; repricing: boolean; changed: number | null;
-}) {
+function PlanView({ plan, isSeller, onDraft }: { plan: NegotiationPlan; isSeller: boolean; onDraft: (s: string) => void }) {
   const app = plan.appMarket;
   const m = plan.market;
   return (
@@ -238,17 +223,12 @@ function PlanView({ plan, isSeller, onDraft, onReprice, repricing, changed }: {
               <button type="button" className="nego-link" onClick={() => onDraft(o.message)}>
                 {t("この文を入力欄に入れる")}
               </button>
-              {isSeller && o.price < plan.listPrice && changed === null && (
-                <button type="button" className="nego-link" disabled={repricing} onClick={() => onReprice(o.price)}>
-                  {t("出品価格を {price} に変更する", { price: formatPrice(o.price) })}
-                </button>
-              )}
             </div>
           </li>
         ))}
       </ol>
-      {changed !== null && <p role="status">{t("価格を {price} に変更しました。", { price: formatPrice(changed) })}</p>}
       <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>
+        {isSeller && t("成功率は、その金額で買ってもらえる見込みです。値下げしなくても売れる見込みが高ければ、価格を守るのがおすすめです。")}{" "}
         {plan.ai ? t("金額と文は AI、成功率は相場・日数・いいねから計算した目安です。") : t("AI を使わずに、相場の目安から計算した案です。成功率は目安です。")}
       </p>
     </div>

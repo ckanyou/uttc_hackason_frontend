@@ -54,6 +54,12 @@ const searchRoute = createRoute({
   },
 }).lazy(() => import("./pages/SearchPage").then((m) => m.Route));
 
+// 開催中のオークションの一覧（ヘッダーの「オークション」）
+const auctionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/auctions",
+}).lazy(() => import("./pages/AuctionsPage").then((m) => m.Route));
+
 const itemRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/items/$id",
@@ -141,7 +147,7 @@ const perfRoute = createRoute({
   path: "/perf",
 }).lazy(() => import("./pages/PerfPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, searchRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, purchaseRoute, userRoute, notificationsRoute, followingRoute, blocksRoute, perfRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, searchRoute, auctionsRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, purchaseRoute, userRoute, notificationsRoute, followingRoute, blocksRoute, perfRoute]);
 
 export const router = createRouter({
   routeTree,

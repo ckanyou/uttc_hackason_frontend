@@ -41,7 +41,7 @@ export const ItemCard = memo(function ItemCard({ item, priority = false }: Props
 /** 一覧のオークションの印：「入札 3件・残り 2時間」。終了後は「終了」 */
 function AuctionTag({ endsAt, bids }: { endsAt?: string; bids: number }) {
   return (
-    <span className="muted auction-tag">
+    <span className="muted auction-tag" style={{ display: "block", fontSize: 12 }}>
       {t("オークション")}・{t("入札 {n}件", { n: bids })}・{remainingLabel(endsAt)}
     </span>
   );
