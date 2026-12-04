@@ -201,6 +201,50 @@ export interface ConversationView {
   conversation: Conversation;
   role: "buyer" | "seller";
   messages: Message[];
+  /** 相手が最後に読んだ時刻（これ以前に自分が送ったものは既読） */
+  partnerReadAt?: string;
+  /** 相手のオンライン表示 */
+  partner?: Presence;
+}
+
+export interface Presence {
+  online: boolean;
+  lastSeenAt?: string;
+}
+
+/** 値下げ交渉の案。kind は bold（強気）・balanced（バランス）・safe（確実）。probability は成功率の目安（0〜1） */
+export interface PlanOption {
+  kind: "bold" | "balanced" | "safe";
+  price: number;
+  probability: number;
+  message: string;
+}
+
+export interface AppMarket {
+  basis: "similar" | "category";
+  count: number;
+  soldCount: number;
+  low: number;
+  median: number;
+  high: number;
+  samples: ItemSummary[];
+}
+
+export interface NegotiationPlan {
+  role: Role;
+  listPrice: number;
+  offer: number;
+  reference: number;
+  appMarket: AppMarket;
+  market?: { low: number; high: number; price: number; reason: string; sources: { title: string; url: string }[] };
+  options: PlanOption[];
+  reason: string;
+  ai: boolean;
+}
+
+export interface ChatTurn {
+  role: "user" | "ai";
+  text: string;
 }
 
 export type TxStatus = Transaction["status"];
@@ -490,6 +534,14 @@ export const api = {
   /** 値下げ交渉の相談（AI）。自分の立場で次の一手を提案する */
   negotiation: (id: string) =>
     request<NegotiationAdvice>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation`, { method: "POST" }),
+  /** 値下げ交渉の3つの案（このアプリの相場・ほかのサイトの相場・成功率つき） */
+  negotiationPlan: (id: string) =>
+    request<NegotiationPlan>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/plan`, { method: "POST" }),
+  /** AI との相談（履歴は画面が持って毎回送る。相手には見えない） */
+  negotiationChat: (id: string, messages: ChatTurn[], plan: Pick<PlanOption, "kind" | "price" | "probability">[]) =>
+    request<{ reply: string }>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/chat`, { method: "POST", body: { messages, plan } }).then((r) => r.reply),
+  /** 画面を閉じた・別のタブに移った（すぐオフライン表示にする） */
+  offline: () => request<void>("/api/v1/users/me/offline", { method: "POST" }),
   sendMessage: (id: string, body: string) =>
     request<Message>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
   updateItem: (id: string, body: NewItem) =>
