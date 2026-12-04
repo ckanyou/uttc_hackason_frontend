@@ -214,7 +214,8 @@ export interface Presence {
 
 /** 値下げ交渉の案。kind は bold（強気）・balanced（バランス）・safe（確実）。probability は成功率の目安（0〜1） */
 export interface PlanOption {
-  kind: "bold" | "balanced" | "safe";
+  /** 買い手: bold・balanced・safe。売り手: keep（価格を守る）・small（少しだけ譲る）・final（最終ライン） */
+  kind: "bold" | "balanced" | "safe" | "keep" | "small" | "final";
   price: number;
   probability: number;
   message: string;
@@ -436,7 +437,21 @@ async function headersFor(hasBody: boolean, auth = true, write = false): Promise
   if (hasBody) headers["Content-Type"] = "application/json";
   // 画面が英語なら、AI の答えも英語で返してもらう（書き込みだけ。読み取りのキャッシュは言語で分けない）
   if (write && currentLang() === "en") headers["Accept-Language"] = "en";
+  if (write && token) lastWriteHeaders = { ...headers };
   return headers;
+}
+
+// 直近の書き込みで使った認証の見出し。ページを閉じる瞬間は非同期にトークンを取れないので、これを使う
+let lastWriteHeaders: Record<string, string> | null = null;
+
+/** ページを閉じる・移るときの「オフライン」（keepalive で、ページが消えても届ける）。 */
+export function sendOfflineOnUnload() {
+  if (!lastWriteHeaders) return;
+  try {
+    void fetch(BASE + "/api/v1/users/me/offline", { method: "POST", headers: lastWriteHeaders, keepalive: true, credentials: "omit" }).catch(() => {});
+  } catch {
+    /* 閉じる途中で送れなくても、期限切れでオフラインになる */
+  }
 }
 
 async function toApiError(res: Response): Promise<ApiError> {
@@ -548,6 +563,8 @@ export const api = {
   clearNegotiationHistory: (id: string) => request<void>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/chat`, { method: "DELETE" }),
   /** 画面を閉じた・別のタブに移った（すぐオフライン表示にする） */
   offline: () => request<void>("/api/v1/users/me/offline", { method: "POST" }),
+  /** 画面を開いている（間引かずにすぐオンライン。開いている間は30秒ごとに送る） */
+  online: () => request<void>("/api/v1/users/me/online", { method: "POST" }),
   sendMessage: (id: string, body: string) =>
     request<Message>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
   updateItem: (id: string, body: NewItem) =>

@@ -1,7 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { api, sendOfflineOnUnload } from "../lib/api";
 import { useMe } from "../lib/useAuth";
 import { badgesQuery } from "../lib/queries";
 import { setLang, t, useLang } from "../lib/i18n";
@@ -13,16 +13,23 @@ export function Header() {
   // 登録が済んでからだけ数える（未登録だと 403 になる）
   const badges = useQuery({ ...badgesQuery(uid), enabled: !!me.data });
   const registered = !!me.data;
-  // オンライン表示: 画面を閉じる・別のタブに移ったらすぐ「オフライン」、戻ったら（未読の確認の通信で）「オンライン」
+  // オンライン表示: アプリを開いている間はオンライン（開いた・戻った瞬間に知らせ、あとは30秒ごと）。
+  // ページを閉じる・ほかのサイトに移ると、すぐオフライン。知らせが届かなくても90秒でオフラインになる
   useEffect(() => {
     if (!registered) return;
-    const on = () => {
-      if (document.hidden) void api.offline().catch(() => {});
-      else void badges.refetch();
+    const online = () => void api.online().catch(() => {});
+    online();
+    const h = setInterval(online, 30_000);
+    const onVisible = () => {
+      if (!document.hidden) online();
     };
-    document.addEventListener("visibilitychange", on);
-    return () => document.removeEventListener("visibilitychange", on);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch は毎回同じ働き
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", sendOfflineOnUnload);
+    return () => {
+      clearInterval(h);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", sendOfflineOnUnload);
+    };
   }, [registered]);
 
   return (
@@ -33,6 +40,7 @@ export function Header() {
       </Link>
       <nav aria-label={t("メイン")}>
         <Link to="/search">{t("さがす")}</Link>
+        <Link to="/auctions">{t("オークション")}</Link>
         {signedIn && <Link to="/sell">{t("出品")}</Link>}
         {signedIn && (
           <Link to="/messages">
