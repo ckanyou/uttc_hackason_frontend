@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type ChatTurn, type Item, type NegotiationPlan, type PlanOption } from "../lib/api";
 import { formatPrice } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -32,16 +32,27 @@ interface Props {
  */
 export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   const qc = useQueryClient();
-  const [plan, setPlan] = useState<NegotiationPlan | null>(null);
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  // 案は会話ごとに覚えておく（DM の一覧に戻って開き直しても、取り直さずに出す）
+  const planKey = ["negoPlan", convId];
+  const planQ = useQuery({ queryKey: planKey, queryFn: () => api.negotiationPlan(convId), enabled: false, staleTime: Infinity, gcTime: 30 * 60_000, retry: false });
+  const plan = planQ.data ?? null;
+  // 相談の履歴はサーバーに残してある（本人だけが見る）
+  const histKey = ["negoChat", convId];
+  const hist = useQuery({ queryKey: histKey, queryFn: ({ signal }) => api.negotiationHistory(convId, signal), staleTime: Infinity });
+  const turns = hist.data ?? [];
+  const [pending, setPending] = useState<string | null>(null); // 答えを待っている質問
   const [text, setText] = useState("");
   const [changed, setChanged] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const ask = useMutation({ mutationFn: () => api.negotiationPlan(convId), onSuccess: (p) => setPlan(p) });
   const chat = useMutation({
-    mutationFn: (next: ChatTurn[]) => api.negotiationChat(convId, next, plan?.options.map(({ kind, price, probability }) => ({ kind, price, probability })) ?? []),
-    onSuccess: (reply) => setTurns((cur) => [...cur, { role: "ai", text: reply }]),
+    mutationFn: (q: string) => api.negotiationChat(convId, q, plan?.options.map(({ kind, price, probability }) => ({ kind, price, probability })) ?? []),
+    onSuccess: (r) => qc.setQueryData<ChatTurn[]>(histKey, (cur = []) => [...cur, ...r.turns]),
+    onSettled: () => setPending(null),
+  });
+  const clear = useMutation({
+    mutationFn: () => api.clearNegotiationHistory(convId),
+    onSuccess: () => qc.setQueryData<ChatTurn[]>(histKey, []),
   });
   const reprice = useMutation({
     mutationFn: (price: number) =>
@@ -57,10 +68,17 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
     },
   });
 
+  // 新しい発言が来たら、相談の欄のいちばん下まで送る（欄の中だけが動く）。
+  // 上の案が出て欄の高さが変わったときも、いちばん下に合わせ直す
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [turns, chat.isPending]);
+    if (!el) return;
+    const toBottom = () => (el.scrollTop = el.scrollHeight);
+    toBottom();
+    const ro = new ResizeObserver(toBottom);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [turns.length, pending]);
 
   if (item.status !== "on_sale") return <p className="muted">{t("売れた商品は交渉できません。")}</p>;
   const auction = item.saleType === "auction";
@@ -68,10 +86,9 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   const send = (q: string) => {
     const v = q.trim();
     if (!v || chat.isPending || [...v].length > 500) return;
-    const next: ChatTurn[] = [...turns, { role: "user" as const, text: v }].slice(-12);
-    setTurns(next);
+    setPending(v);
     setText("");
-    chat.mutate(next);
+    chat.mutate(v);
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -80,64 +97,79 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   const quick = isSeller
     ? [t("この希望額は受けるべき？"), t("断るときの言い方は？"), t("いくらまでなら下げてもいい？")]
     : [t("いくらで頼むのがいい？"), t("この価格は相場より高い？"), t("丁寧な頼み方を考えて")];
+  // AI が「」で示した送る文の下書き（短い引用は質問の言い直しなので対象にしない）
+  const quote = (s: string) => s.match(/「([^」]{15,})」/)?.[1];
 
   return (
-    <aside aria-label={t("値下げ交渉の相談")} style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, minHeight: 0 }}>
-      <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>{t("AI に値下げ交渉を相談")}</h2>
-      {auction ? (
-        <p className="muted">{t("オークションの商品は値下げ交渉ではなく入札で決まります。")}</p>
-      ) : (
-        <>
-          <button type="button" className="btn btn-ai" disabled={ask.isPending} onClick={() => ask.mutate()} style={{ width: "100%" }}>
-            {ask.isPending ? t("相場を調べています…") : plan ? t("相場と案を取り直す") : t("相場と3つの案を見る")}
-          </button>
-          {ask.isError && <p className="err-inline" role="alert">{errText(ask.error)}</p>}
-          {plan && <PlanView plan={plan} isSeller={isSeller} onDraft={onDraft} onReprice={(p) => reprice.mutate(p)} repricing={reprice.isPending} changed={changed} />}
-          {reprice.isError && <p className="err-inline">{t("変更できませんでした。")}</p>}
-        </>
-      )}
+    <aside aria-label={t("値下げ交渉の相談")} className="nego-inner">
+      <div className="nego-top">
+        <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>{t("AI に値下げ交渉を相談")}</h2>
+        {auction ? (
+          <p className="muted">{t("オークションの商品は値下げ交渉ではなく入札で決まります。")}</p>
+        ) : (
+          <>
+            <button type="button" className="btn btn-ai" disabled={planQ.isFetching} onClick={() => void planQ.refetch()} style={{ width: "100%" }}>
+              {planQ.isFetching ? t("相場を調べています…") : plan ? t("相場と案を取り直す") : t("相場と3つの案を見る")}
+            </button>
+            {planQ.isError && !planQ.isFetching && <p className="err-inline" role="alert">{errText(planQ.error)}</p>}
+            {plan && <PlanView plan={plan} isSeller={isSeller} onDraft={onDraft} onReprice={(p) => reprice.mutate(p)} repricing={reprice.isPending} changed={changed} />}
+            {reprice.isError && <p className="err-inline">{t("変更できませんでした。")}</p>}
+          </>
+        )}
+      </div>
 
+      <div className="nego-chat-head">
+        <strong style={{ fontSize: 14 }}>{t("AI との相談")}</strong>
+        {turns.length > 0 && (
+          <button type="button" className="nego-link" onClick={() => clear.mutate()} disabled={clear.isPending}>
+            {t("履歴を消す")}
+          </button>
+        )}
+      </div>
       <div className="nego-chat" ref={listRef} aria-live="polite">
-        {turns.length === 0 && (
-          <p className="muted" style={{ fontSize: 13 }}>
+        {hist.isPending && <div className="skel" aria-busy="true" />}
+        {!hist.isPending && turns.length === 0 && !pending && (
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>
             {t("相場や言い方を AI に聞けます。相談の内容は相手には見えません。")}
           </p>
         )}
         {turns.map((m, i) => (
-          <div key={i} className={`bubble ${m.role === "user" ? "bubble-me" : "bubble-other"}`} style={{ maxWidth: "92%" }}>
-            <span className="bubble-body">{m.text}</span>
-            {m.role === "ai" && /「[^」]{4,}」/.test(m.text) && (
-              <button type="button" className="linkish" style={{ fontSize: 12 }} onClick={() => onDraft(m.text.match(/「([^」]{4,})」/)![1]!)}>
-                {t("「」の文を入力欄に入れる")}
+          <div key={m.id ?? i} className={`nego-msg ${m.role === "user" ? "nego-me" : "nego-ai"}`}>
+            <span style={{ whiteSpace: "pre-wrap" }}>{m.text}</span>
+            {m.role === "ai" && quote(m.text) && (
+              <button type="button" className="nego-link" onClick={() => onDraft(quote(m.text)!)}>
+                {t("提案の文を入力欄に入れる")}
               </button>
             )}
           </div>
         ))}
-        {chat.isPending && <p className="muted">{t("考えています…")}</p>}
+        {pending && (
+          <>
+            <div className="nego-msg nego-me">
+              <span style={{ whiteSpace: "pre-wrap" }}>{pending}</span>
+            </div>
+            <p className="muted" style={{ margin: 0 }}>{t("考えています…")}</p>
+          </>
+        )}
         {chat.isError && <p className="err-inline" role="alert">{errText(chat.error)}</p>}
       </div>
-      {turns.length === 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0" }}>
-          {quick.map((q) => (
-            <button key={q} type="button" className="chip" onClick={() => send(q)} disabled={chat.isPending}>
-              {q}
-            </button>
-          ))}
-        </div>
-      )}
-      <form onSubmit={onSubmit} style={{ display: "flex", gap: 6 }}>
-        <input
-          aria-label={t("AI への質問")}
-          value={text}
-          maxLength={500}
-          placeholder={t("AI に質問する")}
-          onChange={(e) => setText(e.target.value)}
-          style={{ flex: 1, minWidth: 0 }}
-        />
-        <button className="btn btn-sub" disabled={!text.trim() || chat.isPending}>
-          {t("送る")}
-        </button>
-      </form>
+      <div className="nego-bottom">
+        {turns.length === 0 && !pending && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+            {quick.map((q) => (
+              <button key={q} type="button" className="chip" onClick={() => send(q)} disabled={chat.isPending}>
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+        <form onSubmit={onSubmit} style={{ display: "flex", gap: 6 }}>
+          <input aria-label={t("AI への質問")} value={text} maxLength={500} placeholder={t("AI に質問する")} onChange={(e) => setText(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+          <button className="btn btn-sub" disabled={!text.trim() || chat.isPending}>
+            {t("送る")}
+          </button>
+        </form>
+      </div>
     </aside>
   );
 }
@@ -203,11 +235,11 @@ function PlanView({ plan, isSeller, onDraft, onReprice, repricing, changed }: {
             </div>
             <p style={{ margin: "4px 0", fontSize: 13, whiteSpace: "pre-wrap" }}>“{o.message}”</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" className="linkish" onClick={() => onDraft(o.message)}>
+              <button type="button" className="nego-link" onClick={() => onDraft(o.message)}>
                 {t("この文を入力欄に入れる")}
               </button>
               {isSeller && o.price < plan.listPrice && changed === null && (
-                <button type="button" className="linkish" disabled={repricing} onClick={() => onReprice(o.price)}>
+                <button type="button" className="nego-link" disabled={repricing} onClick={() => onReprice(o.price)}>
                   {t("出品価格を {price} に変更する", { price: formatPrice(o.price) })}
                 </button>
               )}

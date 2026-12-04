@@ -20,14 +20,23 @@ const timeFmt = () => dateFmt({ hour: "2-digit", minute: "2-digit" });
 const css = `
 main:has(.chat-wrap){max-width:1240px}
 .chat-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-.nego-panel{display:none;flex-direction:column;gap:8px;overflow-y:auto}
-.nego-panel.open{display:flex;border-top:1px solid var(--c-line);padding-top:12px}
-.nego-chat{display:flex;flex-direction:column;gap:8px;min-height:80px}
+.nego-panel{display:none}
+.nego-panel.open{display:block;border-top:1px solid var(--c-line);padding-top:12px}
+.nego-inner{display:flex;flex-direction:column;gap:8px;height:min(80dvh,720px);min-height:0}
+.nego-top{flex:0 1 auto;max-height:48%;overflow-y:auto;min-height:0}
+.nego-chat-head{display:flex;justify-content:space-between;align-items:center;flex:0 0 auto;border-top:1px solid var(--c-line);padding-top:8px}
+.nego-chat{flex:1 1 0;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.nego-bottom{flex:0 0 auto}
+.nego-msg{max-width:92%;padding:8px 12px;border-radius:14px;overflow-wrap:anywhere;font-size:14px}
+.nego-me{align-self:flex-end;background:var(--c-main);color:#0b1220}
+.nego-ai{align-self:flex-start;background:var(--c-soft)}
+.nego-link{border:0;background:none;color:var(--c-main);text-decoration:underline;font:inherit;font-size:13px;padding:4px 0;cursor:pointer;display:block}
 .nego-panel input{padding:8px;font:inherit;font-size:16px;border:1px solid var(--c-line);border-radius:8px;background:var(--c-bg);color:inherit}
 .presence-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
 @media (min-width:1000px){
   .chat-wrap{grid-template-columns:minmax(0,1fr) 380px}
-  .nego-panel,.nego-panel.open{display:flex;height:calc(100dvh - 88px);border-top:0;padding:0 0 0 16px;border-left:1px solid var(--c-line)}
+  .nego-panel,.nego-panel.open{display:block;position:sticky;top:72px;align-self:start;border-top:0;padding:0 0 0 16px;border-left:1px solid var(--c-line)}
+  .nego-inner{height:calc(100dvh - 88px)}
   .nego-toggle{display:none}
 }`;
 const MAX_LEN = 1000;

@@ -600,7 +600,7 @@ export const en: Record<string, string> = {
   "AI の相談を閉じる": "Close AI advice",
   "AI への質問": "Question for AI",
   "AI を使わずに、相場の目安から計算した案です。成功率は目安です。": "Calculated from the reference price without AI. Success rates are estimates.",
-  "「」の文を入力欄に入れる": "Put the quoted text in the message box",
+  "提案の文を入力欄に入れる": "Put the suggested text in the message box",
   "いくらで頼むのがいい？": "How much should I ask for?",
   "いくらまでなら下げてもいい？": "How low can I go?",
   "いまは AI に相談できません。": "AI advice is not available right now.",
@@ -634,4 +634,10 @@ export const en: Record<string, string> = {
   "送る": "Send",
   "金額と文は AI、成功率は相場・日数・いいねから計算した目安です。": "Prices and messages are from AI; success rates are estimates calculated from market prices, days listed and likes.",
   "（真ん中 {price}・{n}件中 売れた {sold}件）": "(median {price}, {sold} of {n} sold)",
+  // ホーム・検索・戻る・相談の履歴
+  "AI との相談": "Chat with AI",
+  "ホーム": "Home",
+  "人気のタグ": "Popular tags",
+  "履歴を消す": "Clear history",
+  "戻る": "Back",
 };

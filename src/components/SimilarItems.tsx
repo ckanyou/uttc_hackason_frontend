@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useMe } from "../lib/useAuth";
-import { t } from "../lib/i18n";
 import { ItemCard } from "./ItemCard";
 
 /**
@@ -34,9 +33,6 @@ export function SimilarItems({ itemId, title }: { itemId: string; title: string 
         {items.map((it) => (
           <li key={it.id} style={{ scrollSnapAlign: "start", minWidth: 0 }}>
             <ItemCard item={it} />
-            <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
-              {it.reason === "tag" ? t("タグが近い") : t("同じカテゴリ")}
-            </p>
           </li>
         ))}
       </ul>

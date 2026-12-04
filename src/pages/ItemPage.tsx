@@ -80,7 +80,7 @@ function ItemPage() {
           <nav className="chips" aria-label={t("タグ")}>
             {it.tags.map((tag) => (
               // 同じタグ（表記ゆれ込み）の商品の一覧へ
-              <Link key={tag} to="/" search={{ tag }} className="chip">
+              <Link key={tag} to="/search" search={{ tag }} className="chip">
                 #{tag}
               </Link>
             ))}
