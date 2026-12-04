@@ -23,14 +23,14 @@ function HomePage() {
       {signedIn && (
         <div className="tabs" role="tablist" aria-label={t("さがす")}>
           <Link to="/" search={{}} role="tab" aria-selected={!mine} className="tab">
-            {t("さがす")}
+            {t("ホーム")}
           </Link>
           <Link to="/" search={{ view: "mine" }} role="tab" aria-selected={mine} className="tab">
             {t("自分の出品")}
           </Link>
         </div>
       )}
-      {mine ? <MyListings /> : <SearchView search={search} />}
+      {mine ? <MyListings /> : <SearchView search={search} mode="home" />}
     </>
   );
 }
@@ -67,17 +67,24 @@ function MyListings() {
   );
 }
 
-/** 「さがす」タブ。ほかの人の出品だけを出す（自分の出品は除く）。 */
-function SearchView({ search }: { search: SearchParams }) {
-  const navigate = useNavigate({ from: "/" });
+/**
+ * 商品の一覧。ほかの人の出品だけを出す（自分の出品は除く）。
+ * home（ロゴの先「/」）: おすすめと新着。検索やカテゴリを選ぶと検索の画面（/search）へ移る
+ * search（ヘッダーの「さがす」）: 検索欄・カテゴリ・人気のタグ・価格などの条件と結果
+ */
+export function SearchView({ search, mode }: { search: SearchParams; mode: "home" | "search" }) {
+  const navigate = useNavigate();
+  const base = mode === "home" ? "/" : "/search";
   const { me } = useMe();
   // 自分の ID は、登録情報が届く前でも端末の控えを使う（待たずに一覧を頼める）
   const exclude = me.data?.id ?? getMyIdHint();
   // 条件を変えている間は前の結果を薄く出したまま待つ（画面が空白でちらつかない）
   const q = useInfiniteQuery({ ...itemsQuery(search, exclude), placeholderData: keepPreviousData });
   const categories = useQuery(categoriesQuery);
+  // 条件を変えるときは検索の画面で出す（ホームで検索したら /search に移る）
   const set = (patch: Partial<SearchParams>) =>
-    navigate({ search: (prev: SearchParams) => clean({ ...parseSearch(prev), ...patch }), replace: false });
+    navigate({ to: "/search", search: clean({ ...(mode === "search" ? search : {}), ...patch }) });
+  const tags = useQuery({ queryKey: ["tags", ""], queryFn: ({ signal }) => api.tags("", signal), enabled: mode === "search", staleTime: 60_000 });
 
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const catName = categories.data?.find((c) => c.id === search.category)?.name;
@@ -87,26 +94,36 @@ function SearchView({ search }: { search: SearchParams }) {
     <>
       <SearchBox
         initial={search.q ?? ""}
+        autoFocus={mode === "search" && !isFiltered(search)}
         onSearch={(q) => set({ q: q || undefined })}
         // AI は文を「条件」に直すだけ。結果は条件付きの URL に移って、いつもの一覧で出す（戻る・共有が効く）
-        onAI={(p) => navigate({ search: clean(p) })}
+        onAI={(p) => navigate({ to: "/search", search: clean(p) })}
       />
 
       {/* カテゴリはリンクにしておくと、触れた時点でその一覧を先読みできる（router の preload） */}
       <nav className="chips" aria-label={t("カテゴリ")}>
-        <Link to="/" search={(prev: SearchParams) => clean({ ...parseSearch(prev), category: undefined })} className="chip" aria-current={!search.category ? "true" : undefined}>
+        <Link to="/search" search={clean({ ...(mode === "search" ? search : {}), category: undefined })} className="chip" aria-current={mode === "search" && !search.category ? "true" : undefined}>
           {t("すべて")}
         </Link>
         {categories.data?.map((c) => (
-          <Link key={c.id} to="/" search={(prev: SearchParams) => clean({ ...parseSearch(prev), category: c.id })} className="chip" aria-current={search.category === c.id ? "true" : undefined}>
+          <Link key={c.id} to="/search" search={clean({ ...(mode === "search" ? search : {}), category: c.id })} className="chip" aria-current={search.category === c.id ? "true" : undefined}>
             {t(c.name)}
           </Link>
         ))}
       </nav>
 
-      <Filters search={search} onChange={set} />
+      {mode === "search" && <Filters search={search} onChange={set} />}
+      {mode === "search" && !isFiltered(search) && (tags.data?.length ?? 0) > 0 && (
+        <nav className="chips" aria-label={t("人気のタグ")}>
+          {tags.data!.slice(0, 12).map((x) => (
+            <Link key={x.label} to="/search" search={{ tag: x.label }} className="chip">
+              #{x.label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
-      {!isFiltered(search) && <Recommendations />}
+      {mode === "home" && !isFiltered(search) && <Recommendations />}
 
       <h1>
         {heading}
@@ -129,7 +146,7 @@ function SearchView({ search }: { search: SearchParams }) {
           {isFiltered(search) && (
             <>
               {" "}
-              <Link to="/" search={{}}>
+              <Link to={base} search={{}}>
                 {t("条件をすべて外す")}
               </Link>
             </>
@@ -164,7 +181,7 @@ function clean(p: SearchParams): SearchParams {
   return out;
 }
 
-function SearchBox({ initial, onSearch, onAI }: { initial: string; onSearch: (q: string) => void; onAI: (p: SearchParams) => void }) {
+function SearchBox({ initial, autoFocus, onSearch, onAI }: { initial: string; autoFocus?: boolean; onSearch: (q: string) => void; onAI: (p: SearchParams) => void }) {
   const [text, setText] = useState(initial);
   const [aiState, setAiState] = useState<"idle" | "running" | "fallback" | "error">("idle");
   useEffect(() => setText(initial), [initial]); // 戻る・進むで URL が変わったら入力欄も合わせる
@@ -197,6 +214,7 @@ function SearchBox({ initial, onSearch, onAI }: { initial: string; onSearch: (q:
         aria-label={t("商品を検索")}
         placeholder={t("商品名で検索、または「3000円以下のワイヤレスイヤホン」")}
         value={text}
+        autoFocus={autoFocus}
         maxLength={100}
         enterKeyHint="search"
         onChange={(e) => setText(e.target.value)}

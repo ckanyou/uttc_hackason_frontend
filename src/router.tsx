@@ -42,6 +42,18 @@ const homeRoute = createRoute({
   },
 }).lazy(() => import("./pages/HomePage").then((m) => m.Route));
 
+// 検索専用の画面（ヘッダーの「さがす」）。条件は「/」と同じ形で URL に持つ
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/search",
+  validateSearch: (s: Record<string, unknown>): SearchParams => parseSearch(s),
+  loaderDeps: ({ search }) => parseSearch(search),
+  loader: ({ deps }) => {
+    void queryClient.prefetchInfiniteQuery(itemsQuery(deps, getMyIdHint()));
+    void queryClient.prefetchQuery(categoriesQuery);
+  },
+}).lazy(() => import("./pages/SearchPage").then((m) => m.Route));
+
 const itemRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/items/$id",
@@ -129,7 +141,7 @@ const perfRoute = createRoute({
   path: "/perf",
 }).lazy(() => import("./pages/PerfPage").then((m) => m.Route));
 
-const routeTree = rootRoute.addChildren([homeRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, purchaseRoute, userRoute, notificationsRoute, followingRoute, blocksRoute, perfRoute]);
+const routeTree = rootRoute.addChildren([homeRoute, searchRoute, itemRoute, loginRoute, sellRoute, messagesRoute, chatRoute, transactionRoute, editRoute, purchaseRoute, userRoute, notificationsRoute, followingRoute, blocksRoute, perfRoute]);
 
 export const router = createRouter({
   routeTree,

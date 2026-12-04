@@ -37,11 +37,6 @@ export function Recommendations() {
         {items.map((it) => (
           <li key={it.id} style={{ scrollSnapAlign: "start", minWidth: 0 }}>
             <ItemCard item={it} />
-            {it.because && (
-              <p className="muted" style={{ margin: "4px 0 0", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {t("「{title}」から", { title: it.because })}
-              </p>
-            )}
           </li>
         ))}
       </ul>

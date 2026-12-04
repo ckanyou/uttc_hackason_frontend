@@ -243,8 +243,10 @@ export interface NegotiationPlan {
 }
 
 export interface ChatTurn {
+  id?: string;
   role: "user" | "ai";
   text: string;
+  createdAt?: string;
 }
 
 export type TxStatus = Transaction["status"];
@@ -537,9 +539,13 @@ export const api = {
   /** 値下げ交渉の3つの案（このアプリの相場・ほかのサイトの相場・成功率つき） */
   negotiationPlan: (id: string) =>
     request<NegotiationPlan>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/plan`, { method: "POST" }),
-  /** AI との相談（履歴は画面が持って毎回送る。相手には見えない） */
-  negotiationChat: (id: string, messages: ChatTurn[], plan: Pick<PlanOption, "kind" | "price" | "probability">[]) =>
-    request<{ reply: string }>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/chat`, { method: "POST", body: { messages, plan } }).then((r) => r.reply),
+  /** AI との相談。質問だけを送る（それまでの履歴はサーバーが持っていて AI に渡す）。返り値は保存された質問と答え */
+  negotiationChat: (id: string, text: string, plan: Pick<PlanOption, "kind" | "price" | "probability">[]) =>
+    request<{ reply: string; turns: ChatTurn[] }>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/chat`, { method: "POST", body: { text, plan } }),
+  /** 本人の相談の履歴（相手には見えない） */
+  negotiationHistory: (id: string, signal?: AbortSignal) =>
+    request<{ turns: ChatTurn[] }>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/chat`, { signal }).then((r) => r.turns),
+  clearNegotiationHistory: (id: string) => request<void>(`/api/v1/conversations/${encodeURIComponent(id)}/negotiation/chat`, { method: "DELETE" }),
   /** 画面を閉じた・別のタブに移った（すぐオフライン表示にする） */
   offline: () => request<void>("/api/v1/users/me/offline", { method: "POST" }),
   sendMessage: (id: string, body: string) =>
