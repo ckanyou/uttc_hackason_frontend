@@ -21,8 +21,9 @@ const css = `
 main:has(.chat-wrap){max-width:1240px}
 .chat-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .nego-panel{display:none}
-.nego-panel.open{display:block;border-top:1px solid var(--c-line);padding-top:12px}
-.nego-inner{display:flex;flex-direction:column;gap:8px;height:min(80dvh,720px);min-height:0}
+.nego-panel.open{display:flex;flex-direction:column;position:fixed;inset:56px 0 0 0;z-index:20;background:var(--c-bg);padding:8px 16px calc(12px + env(safe-area-inset-bottom))}
+.nego-close{align-self:flex-end;flex:0 0 auto;min-height:44px}
+.nego-inner{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0}
 .nego-top{flex:0 1 auto;max-height:48%;overflow-y:auto;min-height:0}
 .nego-chat-head{display:flex;justify-content:space-between;align-items:center;flex:0 0 auto;border-top:1px solid var(--c-line);padding-top:8px}
 .nego-chat{flex:1 1 0;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
@@ -35,9 +36,8 @@ main:has(.chat-wrap){max-width:1240px}
 .presence-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
 @media (min-width:1000px){
   .chat-wrap{grid-template-columns:minmax(0,1fr) 380px}
-  .nego-panel,.nego-panel.open{display:block;position:sticky;top:72px;align-self:start;border-top:0;padding:0 0 0 16px;border-left:1px solid var(--c-line)}
-  .nego-inner{height:calc(100dvh - 88px)}
-  .nego-toggle{display:none}
+  .nego-panel,.nego-panel.open{display:flex;flex-direction:column;position:sticky;inset:auto;top:72px;z-index:auto;align-self:start;height:calc(100dvh - 88px);padding:0 0 0 16px;border-left:1px solid var(--c-line)}
+  .nego-toggle,.nego-close{display:none}
 }`;
 const MAX_LEN = 1000;
 
@@ -67,7 +67,15 @@ function Chat({ id, myId }: { id: string; myId: string }) {
   const [live, setLive] = useState<SocketState>("connecting");
   const [partner, setPartner] = useState<Presence | null>(null);
   const [readAt, setReadAt] = useState<string | undefined>(undefined); // 相手が最後に読んだ時刻
-  const [panelOpen, setPanelOpen] = useState(false); // 狭い画面での AI 相談欄
+  const [panelOpen, setPanelOpen] = useState(false); // 狭い画面での AI 相談欄（全画面で開く）
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setPanelOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panelOpen]);
   const [, setNow] = useState(0);
   useEffect(() => {
     const h = setInterval(() => setNow(Date.now()), 60_000); // 「◯分前」を進める
@@ -188,6 +196,7 @@ function Chat({ id, myId }: { id: string; myId: string }) {
 
   const len = [...text.trim()].length;
   const draft = (d: string) => {
+    setPanelOpen(false); // 狭い画面では相談の画面を閉じて、入力欄の下書きを見せる
     setText(d);
     inputRef.current?.focus();
   };
@@ -259,7 +268,7 @@ function Chat({ id, myId }: { id: string; myId: string }) {
             {notice}
           </p>
         )}
-        <button type="button" className="btn btn-sub nego-toggle" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} style={{ margin: "8px 0" }}>
+        <button type="button" className="btn btn-ai nego-toggle" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} style={{ margin: "8px 0" }}>
           {panelOpen ? t("AI の相談を閉じる") : conv.sellerId === myId ? t("AI に返事の仕方を相談") : t("AI に値下げ交渉を相談")}
         </button>
         <form className="chat-form" onSubmit={onSubmit}>
@@ -280,7 +289,11 @@ function Chat({ id, myId }: { id: string; myId: string }) {
         {len > MAX_LEN && <span className="err-inline">{t("1000文字までです（{n}文字）", { n: len })}</span>}
         <p className="muted chat-note">{t("連絡先の交換や、アプリの外での支払いはしないでください。")}</p>
       </div>
-      <div className={`nego-panel${panelOpen ? " open" : ""}`}>
+      {/* 狭い画面（スマホ）では、相談を全画面で開く。広い画面では右に並べる */}
+      <div className={`nego-panel${panelOpen ? " open" : ""}`} role={panelOpen ? "dialog" : undefined} aria-modal={panelOpen || undefined} aria-label={t("値下げ交渉の相談")}>
+        <button type="button" className="btn btn-sub nego-close" onClick={() => setPanelOpen(false)}>
+          {t("← メッセージに戻る")}
+        </button>
         {item.data ? (
           <NegotiationPanel convId={id} item={item.data} isSeller={conv.sellerId === myId} onDraft={draft} />
         ) : (

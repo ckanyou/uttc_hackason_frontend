@@ -657,4 +657,5 @@ export const en: Record<string, string> = {
   "相場と返事の案を見る": "See prices and reply options",
   "終わるのが早い順": "Ending soonest",
   "開催中のオークション": "Live auctions",
+  "← メッセージに戻る": "← Back to messages",
 };
