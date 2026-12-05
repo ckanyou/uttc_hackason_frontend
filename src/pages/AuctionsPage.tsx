@@ -36,7 +36,7 @@ function AuctionsPage() {
     <>
       <div className="mypage-head">
         <h1>{t("開催中のオークション")}</h1>
-        <Link to="/sell" className="btn btn-sub">
+        <Link to="/sell" search={{ sale: "auction" }} className="btn btn-sub">
           {t("オークションで出品する")}
         </Link>
       </div>
