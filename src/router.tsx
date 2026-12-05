@@ -81,6 +81,8 @@ const loginRoute = createRoute({
 const sellRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sell",
+  // sale=auction なら、売り方を「オークション」にして開く（オークション一覧の「オークションで出品する」から）
+  validateSearch: (s: Record<string, unknown>): { sale?: "auction" } => (s.sale === "auction" ? { sale: "auction" } : {}),
   loader: () => {
     void queryClient.prefetchQuery(categoriesQuery);
   },

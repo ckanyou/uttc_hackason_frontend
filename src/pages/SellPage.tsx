@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { createLazyRoute, Navigate, useNavigate } from "@tanstack/react-router";
+import { createLazyRoute, getRouteApi, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, AUCTION_MINUTES, type Condition, type Item, type ItemCheck, type SaleType, type ShippingMethod, type ShippingPayer } from "../lib/api";
 import { categoriesQuery } from "../lib/queries";
@@ -15,6 +15,7 @@ import { t } from "../lib/i18n";
 import { SellEstimate } from "../components/SellEstimate";
 
 export const Route = createLazyRoute("/sell")({ component: SellPage });
+const sellApi = getRouteApi("/sell");
 
 interface Slot {
   key: string;
@@ -27,16 +28,17 @@ interface Slot {
 
 function SellPage() {
   const { auth, me } = useMe();
+  const { sale } = sellApi.useSearch();
   if (auth.status === "out" || (auth.status === "in" && me.data === null)) {
-    // 未ログイン・未登録はログイン画面へ（終わったらここに戻る）
-    return <Navigate to="/login" search={{ next: "/sell" }} replace />;
+    // 未ログイン・未登録はログイン画面へ（終わったらここに戻る。売り方の指定も引き継ぐ）
+    return <Navigate to="/login" search={{ next: sale ? `/sell?sale=${sale}` : "/sell" }} replace />;
   }
   if (auth.status === "loading" || !me.data) return <div className="skel" aria-busy="true" aria-label={t("読み込み中")} />;
-  return <SellFormView />;
+  return <SellFormView defaultSale={sale} />;
 }
 
-/** 出品と編集で共通のフォーム。initial があれば編集（出品中の商品だけ）。 */
-export function SellFormView({ initial }: { initial?: Item }) {
+/** 出品と編集で共通のフォーム。initial があれば編集（出品中の商品だけ）。defaultSale は新しい出品の売り方の初期値。 */
+export function SellFormView({ initial, defaultSale }: { initial?: Item; defaultSale?: SaleType }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const categories = useQuery(categoriesQuery);
@@ -50,7 +52,7 @@ export function SellFormView({ initial }: { initial?: Item }) {
   const [shippingPayer, setPayer] = useState<ShippingPayer>(initial?.shippingPayer ?? "seller");
   const [shippingMethod, setMethod] = useState<ShippingMethod>(initial?.shippingMethod ?? (initial ? "undecided" : "anonymous"));
   // 売り方（定額 / オークション）。オークションの価格欄は開始価格になる
-  const [saleType, setSaleType] = useState<SaleType>(initial?.saleType ?? "fixed");
+  const [saleType, setSaleType] = useState<SaleType>(initial?.saleType ?? defaultSale ?? "fixed");
   const [auctionMinutes, setAuctionMinutes] = useState(1440);
   const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   // AI の下書きが終わるたびに増える（タグがまだ無ければ、TagEditor が AI のタグを自動で付ける）
