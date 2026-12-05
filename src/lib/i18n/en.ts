@@ -658,4 +658,6 @@ export const en: Record<string, string> = {
   "終わるのが早い順": "Ending soonest",
   "開催中のオークション": "Live auctions",
   "← メッセージに戻る": "← Back to messages",
+  "決めた価格で、最初に購入した人に売ります": "Sell at your price to the first buyer",
+  "期間内にいちばん高く入札した人に売ります": "Sell to the highest bidder within the period",
 };

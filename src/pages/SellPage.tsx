@@ -440,31 +440,43 @@ export function SellFormView({ initial }: { initial?: Item }) {
 
       <TagEditor tags={tags} onChange={setTags} autoKey={aiDone} context={{ title, description, categoryId, images: form.images.slice(0, 2) }} />
 
-      <fieldset className="sale-type">
+      <fieldset className="sale-type" style={{ marginTop: 12 }}>
         <legend>{t("売り方")}</legend>
-        <label>
-          <input type="radio" name="saleType" checked={saleType === "fixed"} onChange={() => setSaleType("fixed")} /> {t("定額で売る")}
-        </label>{" "}
-        <label>
-          <input type="radio" name="saleType" checked={saleType === "auction"} onChange={() => setSaleType("auction")} /> {t("オークション")}
-        </label>
-        {saleType === "auction" && (
-          <p>
-            <label>
-              {t("期間")}{" "}
-              <select value={auctionMinutes} onChange={(e) => setAuctionMinutes(Number(e.target.value))}>
-                {AUCTION_MINUTES.map((m) => (
-                  <option key={m} value={m}>
-                    {m === 10 ? t("10分") : m === 60 ? t("1時間") : m === 1440 ? t("1日") : m === 4320 ? t("3日") : t("7日")}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <br />
-            <span className="muted">{t("いちばん高く入札した人が、終了後に落札額で購入できます。入札が入ると編集・取り下げはできません。")}</span>
-          </p>
-        )}
+        {/* 支払い方法と同じ「カードの選択肢」（.choice）で並べる */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8, marginTop: 8 }}>
+          <label className={`choice${saleType === "fixed" ? " on" : ""}`} style={{ marginTop: 0 }}>
+            <input type="radio" name="saleType" checked={saleType === "fixed"} onChange={() => setSaleType("fixed")} />
+            <span>
+              {t("定額で売る")}
+              <br />
+              <span className="muted">{t("決めた価格で、最初に購入した人に売ります")}</span>
+            </span>
+          </label>
+          <label className={`choice${saleType === "auction" ? " on" : ""}`} style={{ marginTop: 0 }}>
+            <input type="radio" name="saleType" checked={saleType === "auction"} onChange={() => setSaleType("auction")} />
+            <span>
+              {t("オークション")}
+              <br />
+              <span className="muted">{t("期間内にいちばん高く入札した人に売ります")}</span>
+            </span>
+          </label>
+        </div>
       </fieldset>
+      {saleType === "auction" && (
+        <>
+          <label htmlFor="auction-minutes">{t("期間")}</label>
+          <select id="auction-minutes" value={auctionMinutes} onChange={(e) => setAuctionMinutes(Number(e.target.value))}>
+            {AUCTION_MINUTES.map((m) => (
+              <option key={m} value={m}>
+                {m === 10 ? t("10分") : m === 60 ? t("1時間") : m === 1440 ? t("1日") : m === 4320 ? t("3日") : t("7日")}
+              </option>
+            ))}
+          </select>
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            {t("いちばん高く入札した人が、終了後に落札額で購入できます。入札が入ると編集・取り下げはできません。")}
+          </p>
+        </>
+      )}
 
       <label htmlFor="price">
         {saleType === "auction" ? t("開始価格") : t("価格")} <span className="muted">{t("（300〜9,999,999円）")}</span>
