@@ -1,6 +1,6 @@
 # uttc_hackason_frontend
 
-UTTC10期ハッカソンのフリマアプリのフロントエンド（React + TypeScript + Vite）。
+UTTC10期ハッカソンのフリマアプリ「レスバフリマ」のフロントエンド（React + TypeScript + Vite）。
 独自の強みは **速さ**（目標は「阿部寛のホームページ」並みの画面遷移）と **セキュリティ**。
 
 ## 動かす
