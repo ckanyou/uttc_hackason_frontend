@@ -31,7 +31,7 @@ main:has(.chat-wrap){max-width:1240px}
 .nego-msg{max-width:92%;padding:8px 12px;border-radius:14px;overflow-wrap:anywhere;font-size:14px}
 .nego-me{align-self:flex-end;background:var(--c-main);color:#0b1220}
 .nego-ai{align-self:flex-start;background:var(--c-soft)}
-.nego-link{border:0;background:none;color:var(--c-main);text-decoration:underline;font:inherit;font-size:13px;padding:4px 0;cursor:pointer;display:block}
+.nego-price{display:flex;gap:6px;align-items:flex-end;margin-top:8px}.nego-price label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:13px}.nego-link{border:0;background:none;color:var(--c-main);text-decoration:underline;font:inherit;font-size:13px;padding:4px 0;cursor:pointer;display:block}
 .nego-panel input{padding:8px;font:inherit;font-size:16px;border:1px solid var(--c-line);border-radius:8px;background:var(--c-bg);color:inherit}
 .presence-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
 @media (min-width:1000px){

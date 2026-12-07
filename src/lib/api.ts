@@ -214,8 +214,8 @@ export interface Presence {
 
 /** 値下げ交渉の案。kind は bold（強気）・balanced（バランス）・safe（確実）。probability は成功率の目安（0〜1） */
 export interface PlanOption {
-  /** 買い手: bold・balanced・safe。売り手: keep（価格を守る）・small（少しだけ譲る）・final（最終ライン） */
-  kind: "bold" | "balanced" | "safe" | "keep" | "small" | "final";
+  /** 買い手: bold・balanced・safe。売り手: keep（価格を守る）・small（少しだけ譲る）・final（最終ライン）・raise（値上げ。相場が出品価格より高いときだけ） */
+  kind: "bold" | "balanced" | "safe" | "keep" | "small" | "final" | "raise";
   price: number;
   probability: number;
   message: string;
@@ -237,7 +237,15 @@ export interface NegotiationPlan {
   offer: number;
   reference: number;
   appMarket: AppMarket;
-  market?: { low: number; high: number; price: number; reason: string; sources: { title: string; url: string }[] };
+  market?: {
+    low: number;
+    high: number;
+    price: number;
+    reason: string;
+    sources: { title: string; url: string }[];
+    /** サイトごとのいちばん安い価格（安い順。検索で見つけた目安で、送料は含まない） */
+    sites?: { name: string; min: number }[];
+  };
   options: PlanOption[];
   reason: string;
   ai: boolean;
@@ -569,6 +577,9 @@ export const api = {
     request<Message>(`/api/v1/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
   updateItem: (id: string, body: NewItem) =>
     request<Item>(`/api/v1/items/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+  /** 出品者が価格だけを変える（値上げもできる）。expectedPrice は画面に出していた価格（違えば 409 price_changed） */
+  changePrice: (id: string, price: number, expectedPrice: number) =>
+    request<Item>(`/api/v1/items/${encodeURIComponent(id)}/price`, { method: "PUT", body: { price, expectedPrice } }),
   hideItem: (id: string) => request<void>(`/api/v1/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
   report: (body: ReportInput) => request<{ reported: boolean }>("/api/v1/reports", { method: "POST", body }),
   blockState: (id: string, signal?: AbortSignal) =>

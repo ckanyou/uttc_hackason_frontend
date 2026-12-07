@@ -5,7 +5,7 @@ import { formatPrice } from "../lib/format";
 import { t } from "../lib/i18n";
 
 const kindLabel = (k: PlanOption["kind"]) =>
-  k === "bold" ? t("強気") : k === "balanced" ? t("バランス") : k === "safe" ? t("確実") : k === "keep" ? t("価格を守る") : k === "small" ? t("少しだけ譲る") : t("最終ライン");
+  k === "bold" ? t("強気") : k === "balanced" ? t("バランス") : k === "safe" ? t("確実") : k === "keep" ? t("価格を守る") : k === "small" ? t("少しだけ譲る") : k === "final" ? t("最終ライン") : t("値上げ");
 
 /** 成功率の色（低い・中くらい・高い） */
 const probColor = (p: number) => (p >= 0.7 ? "#16a34a" : p >= 0.4 ? "#ca8a04" : "#dc2626");
@@ -50,6 +50,33 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
     onSuccess: (r) => qc.setQueryData<ChatTurn[]>(histKey, (cur = []) => [...cur, ...r.turns]),
     onSettled: () => setPending(null),
   });
+  // 出品者が価格を変える（値上げも値下げも）。画面に出していた価格も送り、ほかの画面で変わっていたら止める
+  const [priceText, setPriceText] = useState("");
+  const [priceNote, setPriceNote] = useState<string | null>(null);
+  const setPrice = useMutation({
+    mutationFn: (p: number) => api.changePrice(item.id, p, item.price),
+    onSuccess: (it) => {
+      setPriceNote(t("出品価格を {price} にしました。", { price: formatPrice(it.price) }));
+      setPriceText("");
+      void qc.invalidateQueries({ queryKey: ["item", item.id] });
+    },
+    onError: (e) => {
+      setPriceNote(
+        e instanceof ApiError && e.code === "price_changed"
+          ? t("価格がほかの画面で変わっていました。最新の価格を読み込みました。")
+          : e instanceof ApiError && e.status === 400
+            ? t("300〜9,999,999円で入力してください")
+            : t("価格を変えられませんでした。"),
+      );
+      void qc.invalidateQueries({ queryKey: ["item", item.id] });
+    },
+  });
+  const changePrice = (p: number) => {
+    if (setPrice.isPending || p === item.price) return;
+    setPriceNote(null);
+    setPrice.mutate(p);
+  };
+
   const clear = useMutation({
     mutationFn: () => api.clearNegotiationHistory(convId),
     onSuccess: () => qc.setQueryData<ChatTurn[]>(histKey, []),
@@ -83,8 +110,8 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   };
   // 売り手はなるべく値下げしない方向の質問、買い手は無理のない頼み方の質問
   const quick = isSeller
-    ? [t("値下げせずに丁寧に断る言い方は？"), t("この価格が妥当だと伝えたい"), t("値下げの代わりにできることは？")]
-    : [t("いくらで頼むのがいい？"), t("この価格は相場より高い？"), t("丁寧な頼み方を考えて")];
+    ? [t("値下げせずに丁寧に断る言い方は？"), t("この価格が妥当だと伝えたい"), t("値上げしてもいい？")]
+    : [t("いくらで頼むのがいい？"), t("ほかのサイトの最安値を根拠に頼みたい"), t("丁寧な頼み方を考えて")];
   // AI が「」で示した送る文の下書き（短い引用は質問の言い直しなので対象にしない）
   const quote = (s: string) => s.match(/「([^」]{15,})」/)?.[1];
 
@@ -100,7 +127,32 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
               {planQ.isFetching ? t("相場を調べています…") : plan ? t("相場と案を取り直す") : isSeller ? t("相場と返事の案を見る") : t("相場と3つの案を見る")}
             </button>
             {planQ.isError && !planQ.isFetching && <p className="err-inline" role="alert">{errText(planQ.error)}</p>}
-            {plan && <PlanView plan={plan} isSeller={isSeller} onDraft={onDraft} />}
+            {plan && (
+              <PlanView plan={plan} isSeller={isSeller} onDraft={onDraft} current={item.price} onSetPrice={isSeller ? changePrice : undefined} busy={setPrice.isPending} />
+            )}
+            {isSeller && (
+              <form
+                className="nego-price"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const p = Number(priceText);
+                  if (Number.isInteger(p) && p > 0) changePrice(p);
+                }}
+              >
+                <label>
+                  {t("出品価格を変える（今 {price}）", { price: formatPrice(item.price) })}
+                  <input type="number" inputMode="numeric" min={300} max={9999999} step={1} value={priceText} placeholder={String(item.price)} onChange={(e) => setPriceText(e.target.value)} />
+                </label>
+                <button className="btn btn-sub" disabled={!priceText || setPrice.isPending}>
+                  {t("変える")}
+                </button>
+              </form>
+            )}
+            {priceNote && (
+              <p className="muted" role="status" style={{ fontSize: 13, margin: "4px 0 0" }}>
+                {priceNote}
+              </p>
+            )}
           </>
         )}
       </div>
@@ -161,9 +213,21 @@ export function NegotiationPanel({ convId, item, isSeller, onDraft }: Props) {
   );
 }
 
-function PlanView({ plan, isSeller, onDraft }: { plan: NegotiationPlan; isSeller: boolean; onDraft: (s: string) => void }) {
+interface PlanViewProps {
+  plan: NegotiationPlan;
+  isSeller: boolean;
+  onDraft: (s: string) => void;
+  /** いまの出品価格（案を取った後に変えていることがある） */
+  current: number;
+  /** 売り手だけ: 出品価格をその金額に変える */
+  onSetPrice?: (p: number) => void;
+  busy: boolean;
+}
+
+function PlanView({ plan, isSeller, onDraft, current, onSetPrice, busy }: PlanViewProps) {
   const app = plan.appMarket;
   const m = plan.market;
+  const sites = m?.sites ?? [];
   return (
     <div style={{ marginTop: 8 }}>
       <dl className="tx-terms" style={{ margin: "0 0 8px" }}>
@@ -197,9 +261,33 @@ function PlanView({ plan, isSeller, onDraft }: { plan: NegotiationPlan; isSeller
             </span>
           )}
         </dd>
+        {m && m.price > 0 && (
+          <>
+            <dt>{t("ほかのサイトの最安値")}</dt>
+            <dd>
+              {sites.length > 0 ? (
+                <>
+                  {sites.map((x, i) => (
+                    <span key={x.name}>
+                      {i > 0 && "・"}
+                      {x.name} <strong style={{ color: i === 0 && x.min < current ? "#dc2626" : undefined }}>{formatPrice(x.min)}</strong>
+                    </span>
+                  ))}
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    {" "}
+                    {t("（送料別・検索で見つけた目安）")}
+                  </span>
+                </>
+              ) : (
+                <span className="muted">{t("見つかりませんでした")}</span>
+              )}
+            </dd>
+          </>
+        )}
         <dt>{t("出品価格")}</dt>
         <dd>
-          {formatPrice(plan.listPrice)}
+          {formatPrice(current)}
+          {current !== plan.listPrice && <span className="muted"> {t("（案は {price} のときのもの）", { price: formatPrice(plan.listPrice) })}</span>}
           {plan.offer > 0 && <span className="muted"> {t("・相手の希望 {price}", { price: formatPrice(plan.offer) })}</span>}
         </dd>
       </dl>
@@ -223,12 +311,18 @@ function PlanView({ plan, isSeller, onDraft }: { plan: NegotiationPlan; isSeller
               <button type="button" className="nego-link" onClick={() => onDraft(o.message)}>
                 {t("この文を入力欄に入れる")}
               </button>
+              {onSetPrice && o.price !== current && (
+                <button type="button" className="nego-link" disabled={busy} onClick={() => onSetPrice(o.price)}>
+                  {o.price > current ? t("出品価格を {price} に上げる", { price: formatPrice(o.price) }) : t("出品価格を {price} に下げる", { price: formatPrice(o.price) })}
+                </button>
+              )}
             </div>
           </li>
         ))}
       </ol>
       <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>
         {isSeller && t("成功率は、その金額で買ってもらえる見込みです。値下げしなくても売れる見込みが高ければ、価格を守るのがおすすめです。")}{" "}
+        {plan.options.some((o) => o.kind === "raise") && t("相場が出品価格より高いので、値上げの案も出しています。")}{" "}
         {plan.ai ? t("金額と文は AI、成功率は相場・日数・いいねから計算した目安です。") : t("AI を使わずに、相場の目安から計算した案です。成功率は目安です。")}
       </p>
     </div>
