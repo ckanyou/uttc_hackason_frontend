@@ -27,4 +27,9 @@ describe("App Check のトークンを付けるのは書き込みだけ", () => 
       expect((await headersOf(m))["X-Firebase-AppCheck"]).toBe("ac-token");
     }
   });
+
+  it("書き込みには画面の言語を付ける（日本語の画面でブラウザが英語でも、AI の答えを日本語に）", async () => {
+    expect((await headersOf("POST"))["Accept-Language"]).toBe("ja");
+    expect((await headersOf("GET"))["Accept-Language"]).toBeUndefined();
+  });
 });

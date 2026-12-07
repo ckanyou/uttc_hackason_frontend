@@ -268,7 +268,7 @@ function PlanView({ plan, isSeller, onDraft, current, onSetPrice, busy }: PlanVi
               {sites.length > 0 ? (
                 <>
                   {sites.map((x, i) => (
-                    <span key={x.name}>
+                    <span key={x.name} style={{ whiteSpace: "nowrap" }}>
                       {i > 0 && "・"}
                       {x.name} <strong style={{ color: i === 0 && x.min < current ? "#dc2626" : undefined }}>{formatPrice(x.min)}</strong>
                     </span>

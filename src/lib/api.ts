@@ -443,8 +443,9 @@ async function headersFor(hasBody: boolean, auth = true, write = false): Promise
   if (token) headers.Authorization = `Bearer ${token}`;
   if (appCheck) headers["X-Firebase-AppCheck"] = appCheck;
   if (hasBody) headers["Content-Type"] = "application/json";
-  // 画面が英語なら、AI の答えも英語で返してもらう（書き込みだけ。読み取りのキャッシュは言語で分けない）
-  if (write && currentLang() === "en") headers["Accept-Language"] = "en";
+  // AI の答えを画面の言語で返してもらう（書き込みだけ。読み取りのキャッシュは言語で分けない）。
+  // 日本語の画面でも明示する: 付けないとブラウザの言語（英語の OS なら en）が送られ、答えが英語になる
+  if (write) headers["Accept-Language"] = currentLang() === "en" ? "en" : "ja";
   if (write && token) lastWriteHeaders = { ...headers };
   return headers;
 }
