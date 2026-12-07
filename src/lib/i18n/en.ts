@@ -70,7 +70,7 @@ export const en: Record<string, string> = {
   "Google でログイン": "Sign in with Google",
   "Google アカウントでログインします。パスワードはこのサイトに送られません。": "Sign in with your Google account. Your password is never sent to this site.",
   "Server-Timing。全員の値は名前・ミリ秒・画面の種類だけを送って集計しており、URL・商品・利用者は送っていません。": "Server-Timing header. Everyone’s values are aggregated from only the metric name, milliseconds and screen type; no URLs, items or users are sent.",
-  "UTTCフリマ": "UTTC Market",
+  "レスバフリマ": "Resuba Market",
   "Vercel の配信網から HTML を返す": "HTML served from Vercel’s edge network",
   "{email} でログイン中": "Signed in as {email}",
   "{i}枚目を表示": "Show photo {i}",

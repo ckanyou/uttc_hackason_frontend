@@ -34,10 +34,10 @@ export function Header() {
 
   return (
     <header className="hdr">
-      <BackButton />
       <Link to="/" className="logo">
-        {t("UTTCフリマ")}
+        {t("レスバフリマ")}
       </Link>
+      <BackButton />
       <nav aria-label={t("メイン")}>
         <Link to="/search">{t("さがす")}</Link>
         <Link to="/auctions">{t("オークション")}</Link>
@@ -95,7 +95,7 @@ function BackButton() {
       aria-label={t("戻る")}
       title={t("戻る")}
       onClick={() => (router.history.canGoBack() ? router.history.back() : void router.navigate({ to: "/" }))}
-      style={{ minWidth: 44, minHeight: 44, marginLeft: -12, border: 0, background: "none", color: "inherit", fontSize: 20, cursor: "pointer" }}
+      style={{ minWidth: 44, minHeight: 44, marginLeft: -8, border: 0, background: "none", color: "inherit", fontSize: 20, cursor: "pointer" }}
     >
       ←
     </button>
