@@ -2,6 +2,11 @@ import { numberFmt, t } from "./i18n";
 
 const YEN = { style: "currency", currency: "JPY" } as const;
 
+/** 画面に出す商品名（英語の画面で訳があれば訳） */
+export function itemTitle(it: { title: string; translation?: { title: string } }): string {
+  return it.translation?.title || it.title;
+}
+
 export function formatPrice(n: number): string {
   return numberFmt(YEN).format(n);
 }

@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError, type PaymentMethod, type ShippingAddress, type Transaction } from "../lib/api";
 import { itemPlaceholder, itemQuery, queryClient } from "../lib/queries";
 import { useMe } from "../lib/useAuth";
-import { formatPrice, safeImageUrl } from "../lib/format";
+import { formatPrice, itemTitle, safeImageUrl } from "../lib/format";
 import { methodLabel, payerLabel, PAYMENTS, PREFECTURES } from "../lib/labels";
 import { addressErrors, type AddressErrors } from "../lib/address";
 import { SimilarItems } from "../components/SimilarItems";
@@ -76,7 +76,7 @@ function PurchasePage() {
     },
   });
 
-  if (done) return <PurchaseDone id={id} title={q.data?.title ?? t("商品")} price={done.price} />;
+  if (done) return <PurchaseDone id={id} title={q.data ? itemTitle(q.data) : t("商品")} price={done.price} />;
   if (auth.status === "out" || (auth.status === "in" && me.data === null)) {
     return <Navigate to="/login" search={{ next: `/items/${id}/purchase` }} replace />;
   }
@@ -116,7 +116,7 @@ function PurchasePage() {
       <Link to="/items/$id" params={{ id }} className="tx-item">
         <span className="conv-thumb">{img && <img src={img} alt="" width={56} height={56} decoding="async" />}</span>
         <span>
-          <strong>{it.title}</strong>
+          <strong>{itemTitle(it)}</strong>
           <br />
           <span className="price">{formatPrice(it.price)}</span> <span className="muted">{t(payerLabel[it.shippingPayer ?? "seller"] ?? "")}</span>
         </span>

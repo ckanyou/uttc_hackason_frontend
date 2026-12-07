@@ -25,8 +25,11 @@ function ItemPage() {
     ...itemQuery(id),
     placeholderData: () => itemPlaceholder(id),
     // 開催中のオークションは5秒ごとに取り直し、ほかの人の入札をすぐ反映する（画面が隠れている間は止まる）
-    refetchInterval: (qq) => (qq.state.data?.auction && !qq.state.data.auction.ended ? 5000 : false),
+    // 英語の画面で訳が間に合っていなければ、3秒後にもう一度（3回まで）
+    refetchInterval: (qq) =>
+      qq.state.data?.auction && !qq.state.data.auction.ended ? 5000 : qq.state.data?.translating && qq.state.dataUpdateCount < 4 ? 3000 : false,
   });
+  const [original, setOriginal] = useState(false); // 訳ではなく元の文を見る
   const [message, setMessage] = useState<string | null>(null);
   const { auth, me } = useMe();
   const navigate = useNavigate();
@@ -48,12 +51,27 @@ function ItemPage() {
   const onSale = it.status === "on_sale";
   const mine = !!me.data && it.sellerId === me.data.id;
   const auction = it.saleType === "auction" && it.auction;
+  const tr = !original ? it.translation : undefined;
+  const title = tr?.title || it.title;
+  const description = tr?.description || it.description;
   return (
     <article className="detail">
-      <Gallery images={images} title={it.title} sold={!onSale} />
+      <Gallery images={images} title={title} sold={!onSale} />
 
       <div>
-        <h1>{it.title}</h1>
+        <h1 lang={tr ? tr.lang : undefined}>{title}</h1>
+        {it.translation && (
+          <p className="muted" style={{ fontSize: 13, margin: "-4px 0 8px" }}>
+            {original ? t("出品者が書いた元の文です。") : t("AI が訳した商品名・説明です。")}{" "}
+            <button
+              type="button"
+              style={{ border: 0, background: "none", color: "var(--c-main)", textDecoration: "underline", font: "inherit", padding: 0, cursor: "pointer" }}
+              onClick={() => setOriginal((v) => !v)}>
+              {original ? t("訳を見る") : t("元の文を見る")}
+            </button>
+          </p>
+        )}
+        {!it.translation && it.translating && <p className="muted" style={{ fontSize: 13 }}>{t("商品名と説明を訳しています…")}</p>}
         <p className="price" style={{ fontSize: 24 }}>
           {formatPrice(it.price)} {it.shippingPayer && <span className="muted ship-note">{t(payerLabel[it.shippingPayer] ?? "")}</span>}{" "}
           <LikeButton itemId={id} uid={auth.status === "in" && me.data ? auth.uid : ""} count={it.likeCount} />
@@ -75,7 +93,11 @@ function ItemPage() {
           <CheapWarning categoryId={it.categoryId} condition={it.condition} price={it.price} shippingPayer={it.shippingPayer ?? "seller"} />
         )}
         {it.sellerId && <SellerLink id={it.sellerId} />}
-        {it.description && <p style={{ whiteSpace: "pre-wrap" }}>{it.description}</p>}
+        {description && (
+          <p lang={tr ? tr.lang : undefined} style={{ whiteSpace: "pre-wrap" }}>
+            {description}
+          </p>
+        )}
         {it.tags && it.tags.length > 0 && (
           <nav className="chips" aria-label={t("タグ")}>
             {it.tags.map((tag) => (

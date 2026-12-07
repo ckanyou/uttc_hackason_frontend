@@ -43,6 +43,10 @@ export const AUCTION_MINUTES = [10, 60, 1440, 4320, 10080] as const;
 
 export type Item = {
   id: string;
+  /** 画面が英語のときの訳（商品名・説明）。title・description は出品者が書いた元の文のまま */
+  translation?: { lang: string; title: string; description: string };
+  /** 訳がまだ間に合っていない（少し待って取り直すと translation が入る） */
+  translating?: boolean;
   sellerId: string;
   categoryId: string;
   title: string;
@@ -508,6 +512,8 @@ export async function request<T>(
   } = {},
 ): Promise<T> {
   const method = init.method ?? "GET";
+  // 画面が英語なら、読み取りで商品名・説明の訳ももらう（URL が変わるので、日本語の答えと混ざらない）
+  if (method === "GET" && currentLang() === "en") path += (path.includes("?") ? "&" : "?") + "lang=en";
   const headers = { ...(await headersFor(init.body !== undefined, init.auth ?? true, method !== "GET")), ...init.headers };
   const res = await fetch(BASE + path, {
     method,

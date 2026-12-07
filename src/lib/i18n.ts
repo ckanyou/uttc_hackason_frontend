@@ -63,6 +63,12 @@ export async function setLang(l: Lang) {
   subs.forEach((f) => f());
 }
 
+/** 言語が変わったら呼ぶ（データを取り直すため）。戻り値で解除する。 */
+export function onLangChange(f: () => void): () => void {
+  subs.add(f);
+  return () => subs.delete(f);
+}
+
 /** 起動時: 前回 English を選んでいたら、描く前に辞書を読む。 */
 export async function initLang() {
   if (lang === "en") {

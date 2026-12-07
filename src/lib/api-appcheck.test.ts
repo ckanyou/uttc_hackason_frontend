@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("./appcheck", () => ({ appCheckToken: vi.fn(async () => "ac-token") }));
 
 import { request } from "./api";
+import { _setForTest } from "./i18n";
 import { appCheckToken } from "./appcheck";
 
 describe("App Check のトークンを付けるのは書き込みだけ", () => {
@@ -31,5 +32,23 @@ describe("App Check のトークンを付けるのは書き込みだけ", () => 
   it("書き込みには画面の言語を付ける（日本語の画面でブラウザが英語でも、AI の答えを日本語に）", async () => {
     expect((await headersOf("POST"))["Accept-Language"]).toBe("ja");
     expect((await headersOf("GET"))["Accept-Language"]).toBeUndefined();
+  });
+
+  it("英語の画面では、読み取りに lang=en を付けて商品名・説明の訳をもらう（書き込みには付けない）", async () => {
+    const urlOf = async (path: string, method = "GET") => {
+      const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      await request(path, { method, body: method === "GET" ? undefined : {} });
+      return (fetchMock.mock.calls[0] as unknown as [string])[0];
+    };
+    _setForTest("en", {});
+    try {
+      expect(await urlOf("/api/v1/items")).toMatch(/\/api\/v1\/items\?lang=en$/);
+      expect(await urlOf("/api/v1/items?q=a")).toMatch(/\?q=a&lang=en$/);
+      expect(await urlOf("/api/v1/items", "POST")).not.toContain("lang=");
+    } finally {
+      _setForTest("ja", null);
+    }
+    expect(await urlOf("/api/v1/items")).not.toContain("lang=");
   });
 });
