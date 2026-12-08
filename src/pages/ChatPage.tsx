@@ -11,6 +11,7 @@ import { NegotiationPanel } from "../components/NegotiationPanel";
 import { isRead, laterTime, presenceText } from "../lib/presence";
 import { blockedMessage } from "../components/Block";
 import { dateFmt, t } from "../lib/i18n";
+import { itemTitle } from "../lib/format";
 
 export const Route = createLazyRoute("/messages/$id")({ component: ChatPage });
 
@@ -229,7 +230,7 @@ function Chat({ id, myId }: { id: string; myId: string }) {
             {partner ? presenceText(partner) : "…"}
           </span>
           <Link to="/items/$id" params={{ id: conv.itemId }} className="chat-item muted">
-            {item.data?.title ?? t("商品を見る")}
+            {item.data ? itemTitle(item.data) : t("商品を見る")}
           </Link>
         </div>
         <ol
